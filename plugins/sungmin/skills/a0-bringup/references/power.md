@@ -39,30 +39,31 @@ bash -ic 'plugstatus; echo rc=$?' 2>/dev/null   # job control 경고(stderr)를 
 
 ### 언제
 
-myA0 장치를 더 쓸 수 없을 때만 한다. host가 감시하다가 아래 가운데 하나를 보면 hang이다.
+lean run에서는 wrapper(`bin/lean`)가 이 절차를 스스로 한다. 장치 명령이 hang하면 job 도구가 작업 폴더에 `state/HANG`을 쓰고, wrapper가 플러그를 껐다 켜고 myA0를 재부팅한 뒤 같은 run의 에이전트를 재개한다(`lean status`의 power cycles, run 폴더 `recoveries/`). 아래 수동 절차는 wrapper가 돌고 있지 않을 때(run이 `STOPPED`, 벤치마크나 수동 측정 중)나 wrapper의 복구가 실패했을 때만 쓴다.
 
-- 러너가 장치 작업을 멈췄고 자동 검증이 풀지 못함: launch가 끝났고(unit 없음) manifest 마지막 launch가 `run_status=stop-device-work`, `stop_reason=device-verifier-failed`.
-- wrapper가 `stop-device-work`(exit 126)로 끝났거나 exit 기록이 없는데 명령 log에 mesh close가 없음, verifier 실패, FW init 실패.
+hang으로 보는 경우:
+
 - `/dev/bos/0`이나 PCI `01:00.0`이 사라짐(PCIe 이탈).
+- 장치 명령이 timeout을 넘김(job rc 126, 작업 폴더 `state/HANG`).
 - 장치를 연 process가 끝나지 않아 장치를 놓지 않음.
 
 하지 않는 경우:
 
-- 러너 자동 검증이 통과해 같은 launch에서 이어 감(`device_verify_<n>=passed`). hang이 아니다.
-- 장치 정지가 아닌 정지(`turn-failed`, `review-critical-fail` 등)이고 장치가 정상임. [watcher.md](watcher.md) "복구"를 따른다.
-- 이 run 말고 다른 bring-up 러너(`graph_controller.py`)가 myA0에서 돌고 있음. 전원을 끊지 않고 사용자에게 알린다.
+- wrapper가 복구 중임(`lean status`의 phase `power-cycle`). 겹쳐서 재부팅하면 보드가 PCIe에서 빠진다(11-30에 겪음).
+- 다른 run이나 다른 사람의 장치 작업이 myA0에서 돌고 있음. 전원을 끊지 않고 사용자에게 알린다.
+- myA0 PC 자체가 응답하지 않음(ssh 불가). 메모리 고갈일 수 있다. 플러그는 보드 전원만 끊고 PC는 끄지 못하므로 사용자에게 알린다.
 
-FLR, PCI remove/rescan, `tt-smi` reset은 이 절차로도 하지 않는다. hang 장치를 다시 열지 않는다(verifier 포함).
+FLR, PCI remove/rescan, `tt-smi` reset은 이 절차로도 하지 않는다. hang 장치를 다시 열지 않는다.
 
 ### 전 확인(myA0)
 
-run이 있으면 새 장치 명령부터 막는다: `touch <run>/wrappers/STOP`. hang 명령의 drain은 끝나지 않으므로 기다리지 않는다. unit도 따로 멈추지 않는다(재부팅이 멈춘다). 그다음 지금 상태를 남긴다.
+run의 wrapper가 살아 있으면 먼저 멈춘다(`lean stop <run 폴더>`; 복구 중인 wrapper와 겹치지 않게). hang한 명령이 끝나기를 기다리지 않는다. 그다음 지금 상태를 적어 둔다.
 
 ```bash
-ssh myA0 'date "+%F %T"; uptime -s; fuser -v /dev/bos/0; ps -eo pid,etime,cmd | grep -E "[r]un_device_command|[g]raph_controller"; lspci -nn -s 01:00.0; ls -l /dev/bos/0; tail -5 <run>/manifest.txt'
+ssh myA0 'date "+%F %T"; uptime -s; fuser -v /dev/bos/0; cat /sys/module/bos/refcnt; lspci -nn -s 01:00.0; ls -l /dev/bos/0; cat <작업 폴더>/state/HANG'
 ```
 
-`uptime -s`는 재부팅 확인에, manifest 끝(`run_status`·`stop_stage`·`stop_reason`)은 재개 방식 선택에 쓴다.
+`uptime -s`는 재부팅 확인에 쓴다.
 
 ### 순서(host)
 
@@ -107,20 +108,16 @@ ssh myA0 'uptime -s; lspci -nn -s 01:00.0; ls -l /dev/bos/0; lsmod | grep -w bos
 
 ### 재개
 
-재부팅으로 러너 unit과 감시 unit이 모두 없어졌다. [run.md](run.md) "시작 script"의 `launch-unit.sh`로 같은 run을 다시 띄우고 "감시 unit"도 다시 띄운다.
+wrapper가 복구했으면 할 일이 없다. 수동으로 복구했으면:
 
-| 마지막 launch의 기록 | 재개 |
-|---|---|
-| `run_status=stop-device-work`(인터럽트 `await_ack`에서 기다림) | `resume-with.sh <run> '{"decision":"verified-resume","note":"watcher, <시각>: 보드 전원 껐다 켜기·재부팅 <n>번째(<이유>)"}'` |
-| 그 밖(`stop_stage`가 있음, 또는 unit이 기록 없이 죽음) | `resume.sh <run> <stop_stage> -` |
-
-재개 뒤 manifest에 새 `graph_launch=` 줄이 생겼는지 본다. 생기지 않고 unit이 끝났으면 옛 정지 기록이 그대로라 다시 hang으로 읽힌다. 그때는 전원을 끊지 말고 unit log를 읽어 재개가 거부된 이유를 고친다.
+- 작업 폴더의 `state/HANG`을 `state/recoveries/`로 옮긴다. 남아 있으면 다음 `lean handover`가 전원을 한 번 더 끊는다.
+- run이 `STOPPED`면 `lean handover <run 폴더> --runner <러너> [--budget-hours <h>]`로 같은 run을 잇는다.
 
 같은 명령에서 hang이 되풀이돼도 복구와 재개를 계속한다. 몇 번째인지와 hang한 명령을 보고에 적는다.
 
 ### 기록
 
-시각, 명령별 rc, 플러그 전후 상태, `uptime -s` 전후, 뒤 확인 결과, 몇 번째 복구인지를 차수 `2_run/<n>_<model>.md`와 autoport `doc/INTERVENTIONS.md`에 적고 사용자에게 보고한다.
+시각, 명령별 rc, 플러그 전후 상태, `uptime -s` 전후, 뒤 확인 결과, 몇 번째 복구인지를 sungmin `aviron-skills/장기검토/lean/문제정리.md`에 적고 사용자에게 보고한다. wrapper가 한 복구는 run 폴더 `events.log`와 `recoveries/`에 남는다.
 
 ## sudo 설정(myA0, 사용자가 한 번)
 

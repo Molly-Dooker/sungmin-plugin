@@ -1,7 +1,7 @@
 {
   "name": "sungmin",
-  "version": "0.3.43",
-  "description": "sungmin 작업 지침: A0 모델 브링업(run 실행·감시·skills 변경 관문).",
+  "version": "0.4.0",
+  "description": "sungmin 작업 지침: A0 모델 브링업(aviron-skills develop-lean의 lean 파이프라인: run 시작·운영, 벤치마크, 전원 복구).",
   "author": {
     "name": "sungmin"
   },
