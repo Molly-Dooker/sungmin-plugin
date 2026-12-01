@@ -22,6 +22,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/장기검토/lean
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `NOTES.md`, `REPORT.md`, `result.json`, `refs/`, run 전용 e2 `e2/`) |
 | 실행 환경 | myA0 `/home/bos/repo` (`tt-metal-e2`, `aviron-transformers`, `python_env`, `vllm-aviron-plugin`). run은 읽기만 한다 |
+| 보관본 | 끝난 run의 최종 코드, 기준 commit 대비 diff, 노트·보고서·log. myA0 `/home/bos/bt_work/_archive/<작업 폴더 이름>/`과 host `~/lean_runs/_archive/` 두 벌 |
 | 문서 | sungmin `aviron-skills/rounds/001/`(lean 차수), `aviron-skills/장기검토/lean/`(문제 정리, 검토), `aviron-skills/_legacy/rounds/`(단계별 파이프라인, 고치지 않는다) |
 
 ## 장비
@@ -30,7 +31,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/장기검토/lean
 |---|---|
 | myA0 | bring-up run, 처음 돌려 보는 설정의 측정. 스마트 플러그로 보드 전원 복구 가능 |
 | 5090_2 (`ssh 5090_2`, `~/lean_ref/venv/bin/python`) | GPU가 필요한 HF 기준값. 보드 PC의 CPU에서 장치 작업 옆에 HF를 돌리지 않는다 |
-| AI001 | 벤치마크 병행용. 다른 사람도 쓴다. 전원 복구 수단이 없다. 비어 있는지(`/sys/module/bos/refcnt` 0) 먼저 보고, hang 위험이 낮은 작업만 한다 |
+| AI001, AI005 | 벤치마크 병행용. 다른 사람도 쓴다. 전원 복구 수단이 없다. 비어 있는지(`/sys/module/bos/refcnt` 0) 먼저 보고, myA0에서 이미 돌려 본 설정만 돌린다 |
 
 ## run 시작
 
@@ -47,10 +48,13 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --agent-on device --
 - 장치가 비어 있고(`/sys/module/bos/refcnt` 0) 다른 run의 wrapper가 없다(`pgrep -af 'lean _loop'`, host).
 - `/home/bos/repo/aviron-transformers`가 `develop`의 기대 commit에 있다. run은 이 checkout에서 시작한다.
 - 디스크 여유(run 하나에 weight cache와 e2 사본으로 수십 GB), `plugstatus`가 on.
+- myA0 HF cache에 대상 모델과 regression 시험의 checkpoint(`meta-llama/Llama-3.2-1B-Instruct`, `RedHatAI/Llama-3.2-1B-Instruct-quantized.w8a8`)가 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다.
 
 시작 직후:
 
 - 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개). 5090_2에서 만든다. 보드 PC RAM(30 GiB)에 HF weight가 안 들어가는 모델은 반드시 이렇게 준다.
+- **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
+- 에이전트가 skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 멈추고, 같은 스크립트를 5090_2에서 cuda로 돌려 `refs/hf/`에 넣은 뒤 `NOTES.md` 끝에 운영자 메모를 쓰고 `lean handover`로 이어 간다.
 
 새 op: 에이전트가 run 첫머리에 "새 메커니즘이고 맞는 op이 없다"고 판정하면 명세를 쓰고 세션을 끝낸다. wrapper가 kernel bring-up run을 띄워(`--kernel-hours`, 기본 6) op을 run 전용 e2에 합치고 에이전트를 재개한다. 이미 있는 op을 주려면 `--e2-add '<git 위치>#<branch>'`를 쓴다. 공용 e2는 건드리지 않는다.
 
@@ -67,7 +71,9 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --agent-on device --
 1. `lean status`, gate log(`gate/<n>.log`), 작업 폴더 `REPORT.md`로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
 2. **벤치마크는 운영자가 따로 잰다**(plugin `aviron-model-benchmark`의 `bin/bench ref|device|report`): MMLU, 이미지 모델은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
 3. run이 고친 공용 코드(`SHARED_CHANGES.md`, aviron-transformers의 `modules/` 등)는 `develop`과 대조해 사용자에게 보고한다. `develop`에는 사용자를 거쳐 올린다.
-4. sungmin `aviron-skills/장기검토/lean/문제정리.md`를 고친다(세션이 바뀔 때마다). 결과 표는 `aviron-skills/rounds/001/측정/`에 둔다.
+4. sungmin `aviron-skills/장기검토/lean/문제정리.md`를 고친다(세션이 바뀔 때마다). 결과 표와 모델별 요약(`summary_<모델>.md`)은 `aviron-skills/rounds/001/측정/`에 둔다.
+5. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
+6. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
 
 ## plugin을 바꿀 때
 

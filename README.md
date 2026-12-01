@@ -11,13 +11,14 @@ sungmin-plugin/
     +-- .codex-plugin/plugin.json
     +-- skills/<name>/SKILL.md
     +-- skills/<name>/references/*.md   (필요할 때만 읽는 세부 문서)
+    +-- skills/<name>/scripts/*          (skill이 쓰는 도구)
 ```
 
 ## skills
 
 | skill | 내용 |
 |---|---|
-| `a0-bringup` | A0 브링업 입구(aviron-skills `develop-lean`의 lean 파이프라인: 구성, 장비, run 시작 값, run 전후 운영자 작업, plugin 변경 기준, 기록). `references/power.md` 스마트 플러그·myA0 hang 수동 복구(wrapper가 못 할 때) |
+| `a0-bringup` | A0 브링업 입구(aviron-skills `develop-lean`의 lean 파이프라인: 구성, 장비, run 시작 값, run 전후 운영자 작업, plugin 변경 기준, 기록). `references/power.md` 스마트 플러그·myA0 hang 수동 복구(wrapper가 못 할 때). `scripts/archive_ws.sh` 끝난 run의 작업 폴더 보관 |
 
 `a0-bringup`은 해당 작업을 지시하면 description으로 자동 선택된다. `/sungmin:<skill>`로 부르면 그 skill의 절차(예: "시작할 때")를 바로 실행한다.
 
