@@ -61,9 +61,9 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 
 시작 직후:
 
-- 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개), 층 기준값(`scripts/hf_layer_ref.py`: skeleton의 13개 항목 → `refs/operator/layer_refs/`). 5090_2에서 만든다. 저장된 `.refpt`가 없는 모델은 에이전트가 만든 네 세트를 `<세트>.json`(항목마다 토큰 id 목록)으로 옮겨 층 기준값 스크립트에 준다. 보드 PC RAM(30 GiB)에 HF weight가 안 들어가는 모델은 반드시 이렇게 준다.
+- 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개)). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
 - **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
-- 에이전트가 skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 멈추고, 같은 스크립트를 5090_2에서 cuda로 돌려 `refs/hf/`에 넣은 뒤 `NOTES.md` 끝에 운영자 메모를 쓰고 `lean handover`로 이어 간다.
+- 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 `NOTES.md` 끝에 그 문서를 가리키는 운영자 메모를 쓰고 `lean handover`로 이어 간다.
 
 새 op: 에이전트가 run 첫머리에 "새 메커니즘이고 맞는 op이 없다"고 판정하면 명세를 쓰고 세션을 끝낸다. wrapper가 kernel bring-up run을 띄워(`--kernel-hours`, 기본 6) op을 run 전용 e2에 합치고 에이전트를 재개한다. wrapper는 커널 run 전에 요청의 기준 계산을 CPU에서 돌려 보고, 안 돌면 오류를 에이전트에게 돌려준다. 커널 run이 `BLOCKED`로 끝나면 run은 그 사유로 `STOPPED` 한다: op이 완성돼 있을 수 있으니 사유를 사용자에게 보고하고, 풀리면 `lean handover … --e2-add`로 이어 간다. 이미 있는 op을 주려면 `--e2-add '<git 위치>#<branch>'`를 쓴다. 공용 e2는 건드리지 않는다.
 
@@ -77,18 +77,19 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 
 ## run이 끝나면
 
-1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(host run 폴더의 `work/`)로 결과를 확인해 보고한다. 층 PCC(`min_layer_pcc`)는 gate 기준이 아니다(재고 보고만 한다): 값과 0.99 아래일 때의 설명을 REPORT에서 읽어 같이 보고한다. `STOPPED`는 사유를 그대로 전한다.
+1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(host run 폴더의 `work/`)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
 2. **벤치마크는 운영자가 따로 잰다**(plugin `aviron-model-benchmark`의 `bin/bench ref|device|report`): MMLU, 이미지 모델은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
 3. run이 고친 공용 코드(`SHARED_CHANGES.md`, aviron-transformers의 `modules/` 등)는 `develop`과 대조해 사용자에게 보고한다. `develop`에는 사용자를 거쳐 올린다.
 4. run에서 본 문제는 그 모델의 `aviron-skills/results/<모델>/05_improvements.md`(개선 후보)에 적는다(세션이 바뀔 때마다). 맨 위 "반영 여부"에 체크박스 한 줄, 아래에 필수·권장·비권장으로 나눠 현상, 이유, 권장안(필수와 권장만), 상태를 쓴다. 번호는 모델을 넘어 이어지고 다음 번호는 `results/README.md`에 있다. 12-04 전에는 `장기검토/lean/문제정리.md` 한 문서였다. 모델의 결과는 `aviron-skills/results/<모델>/`에 쓴다: 최종 숫자와 남은 것은 `README.md`, 과정은 흐름별 문서(`01_bringup.md` bring-up run, `02_kernel.md` 새 op, `03_optimize.md` 최적화 run, `04_benchmark.md` 벤치마크). 공유용 요약 `00_summary.md`는 사용자가 요청할 때만 만든다. 문서는 모델마다 따로 쓰고 여러 모델을 한 문서에 묶지 않는다. 형식은 `aviron-skills/AGENTS.md` "결과 폴더"를 따른다.
-5. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사하고, host run 폴더 `work/`의 `NOTES.md`, `REPORT.md`, `result.json`을 두 보관본에 넣는다(에이전트가 host에서 돌면 이 셋은 myA0 작업 폴더에 없다).
-6. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
+5. **run이 남긴 matmul sweep을 표에 합친다.** 작업 폴더에 `matmul_sweep/`가 있으면 그 log를 host로 가져와 aviron-skills clone에서 `plugins/aviron-model-bringup/scripts/hw_probe.py table <log들> > matmul_table.json.new`로 합친다. 실패(`failed`)가 는 항목과 1위가 바뀐 항목을 보고 `matmul_table.json`을 바꿔 commit한다. 표의 e2 commit이 run의 실행 환경과 다르면 합치지 않고 사용자에게 알린다(e2가 바뀌면 표를 다시 잰다).
+6. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사하고, host run 폴더 `work/`의 `NOTES.md`, `REPORT.md`, `result.json`을 두 보관본에 넣는다(에이전트가 host에서 돌면 이 셋은 myA0 작업 폴더에 없다).
+7. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
 
 ## 최적화 run
 
 끝난(`DONE`) bring-up run을 같은 run 폴더와 작업 폴더에서 이어 간다. 명령과 옵션의 원본은 plugin skill `aviron-model-optimize:optimize-run`이다.
 
-- 시작 전: 작업 폴더를 먼저 보관하고(같은 clone을 바꾼다), 층 기준값이 `refs/operator/layer_refs/`에 있는지 본다.
+- 시작 전: 작업 폴더를 먼저 보관한다(같은 clone을 바꾼다).
 - `lean handover <run 폴더> … --target <기존 목표>,optimize --with-plugin <optimize plugin 폴더>`. 러너, 예산, 커널 수(`--max-ops`)는 띄우기 전에 사용자에게 확인한다. `--max-ops`는 그 handover부터 센다(bring-up 때의 요청은 세지 않는다).
 - 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 벤치마크는 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
 
