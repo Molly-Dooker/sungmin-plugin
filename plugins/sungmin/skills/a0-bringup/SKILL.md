@@ -11,7 +11,7 @@ BOS N1 A0 단일 장치에서 HF 모델을 에이전트로 bring-up하는 작업
 
 ## 시작할 때
 
-sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/장기검토/lean/문제정리.md`, `aviron-skills/results/README.md`와 작업할 모델의 `results/<모델>/README.md`를 읽는다. 현재 기준(aviron-skills `develop` commit과 plugin version, aviron-transformers `develop` commit, tt-metal-e2 commit, 돌고 있는 run)과 남은 할 일을 먼저 요약한다.
+sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md`와 작업할 모델의 `results/<모델>/README.md`, `05_improvements.md`(개선 후보)를 읽는다. 현재 기준(aviron-skills `develop` commit과 plugin version, aviron-transformers `develop` commit, tt-metal-e2 commit, 돌고 있는 run)과 남은 할 일을 먼저 요약한다.
 
 ## 구성
 
@@ -71,7 +71,7 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --agent-on device --
 1. `lean status`, gate log(`gate/<n>.log`), 작업 폴더 `REPORT.md`로 결과를 확인해 보고한다. 층 PCC(`min_layer_pcc`)는 gate 기준이 아니다(재고 보고만 한다): 값과 0.99 아래일 때의 설명을 REPORT에서 읽어 같이 보고한다. `STOPPED`는 사유를 그대로 전한다.
 2. **벤치마크는 운영자가 따로 잰다**(plugin `aviron-model-benchmark`의 `bin/bench ref|device|report`): MMLU, 이미지 모델은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
 3. run이 고친 공용 코드(`SHARED_CHANGES.md`, aviron-transformers의 `modules/` 등)는 `develop`과 대조해 사용자에게 보고한다. `develop`에는 사용자를 거쳐 올린다.
-4. sungmin `aviron-skills/장기검토/lean/문제정리.md`를 고친다(세션이 바뀔 때마다). 모델의 결과는 `aviron-skills/results/<모델>/`에 쓴다: 최종 숫자와 남은 것은 `README.md`, 과정은 흐름별 문서(`01_bringup.md` bring-up run, `02_kernel.md` 새 op, `03_optimize.md` 최적화 run, `04_benchmark.md` 벤치마크). 공유용 요약 `00_summary.md`는 사용자가 요청할 때만 만든다. 문서는 모델마다 따로 쓰고 여러 모델을 한 문서에 묶지 않는다. 형식은 `aviron-skills/AGENTS.md` "결과 폴더"를 따른다.
+4. run에서 본 문제는 그 모델의 `aviron-skills/results/<모델>/05_improvements.md`(개선 후보)에 적는다(세션이 바뀔 때마다). 맨 위 "반영 여부"에 체크박스 한 줄, 아래에 필수·권장·비권장으로 나눠 현상, 이유, 권장안(필수와 권장만), 상태를 쓴다. 번호는 모델을 넘어 이어지고 다음 번호는 `results/README.md`에 있다. 12-04 전에는 `장기검토/lean/문제정리.md` 한 문서였다. 모델의 결과는 `aviron-skills/results/<모델>/`에 쓴다: 최종 숫자와 남은 것은 `README.md`, 과정은 흐름별 문서(`01_bringup.md` bring-up run, `02_kernel.md` 새 op, `03_optimize.md` 최적화 run, `04_benchmark.md` 벤치마크). 공유용 요약 `00_summary.md`는 사용자가 요청할 때만 만든다. 문서는 모델마다 따로 쓰고 여러 모델을 한 문서에 묶지 않는다. 형식은 `aviron-skills/AGENTS.md` "결과 폴더"를 따른다.
 5. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
 6. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
 

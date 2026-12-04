@@ -117,7 +117,7 @@ wrapper가 복구했으면 할 일이 없다. 수동으로 복구했으면:
 
 ### 기록
 
-시각, 명령별 rc, 플러그 전후 상태, `uptime -s` 전후, 뒤 확인 결과, 몇 번째 복구인지를 sungmin `aviron-skills/장기검토/lean/문제정리.md`에 적고 사용자에게 보고한다. wrapper가 한 복구는 run 폴더 `events.log`와 `recoveries/`에 남는다.
+시각, 명령별 rc, 플러그 전후 상태, `uptime -s` 전후, 뒤 확인 결과, 몇 번째 복구인지를 sungmin `aviron-skills/results/<모델>/`의 그 run 문서(운영 기록)에 적고 사용자에게 보고한다. wrapper가 한 복구는 run 폴더 `events.log`와 `recoveries/`에 남는다.
 
 ## sudo 설정(myA0, 사용자가 한 번)
 
