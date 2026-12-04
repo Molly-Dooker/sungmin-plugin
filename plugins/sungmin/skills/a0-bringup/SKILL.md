@@ -1,23 +1,23 @@
 ---
 name: a0-bringup
-description: BOS N1 A0 모델 브링업(aviron-skills `develop-lean`의 lean 파이프라인) 작업 지침. 작업 시작(현재 기준 요약), lean run 시작·상태 확인·정지·이어 가기, run 전후 운영자 작업(HF 기준값, 벤치마크, 공용 코드 보고), aviron-skills 플러그인 변경, 문서 기록, 스마트 플러그(plugon·plugoff·plugstatus)로 myA0 보드 전원 확인·조작, myA0 장치 hang 수동 복구 전에 적용한다.
+description: BOS N1 A0 모델 브링업(aviron-skills `develop`의 lean 파이프라인) 작업 지침. 작업 시작(현재 기준 요약), lean run 시작·상태 확인·정지·이어 가기, run 전후 운영자 작업(HF 기준값, 벤치마크, 공용 코드 보고), aviron-skills 플러그인 변경, 문서 기록, 스마트 플러그(plugon·plugoff·plugstatus)로 myA0 보드 전원 확인·조작, myA0 장치 hang 수동 복구 전에 적용한다.
 ---
 
 # A0 모델 브링업 (lean)
 
-BOS N1 A0 단일 장치에서 HF 모델을 에이전트로 bring-up하는 작업의 입구다. 11-30부터 단계별 파이프라인(0.57.x, `develop`)을 쓰지 않고 **lean 파이프라인**(aviron-skills branch `develop-lean`)을 쓴다. run 명령과 wrapper 동작의 원본은 aviron-skills의 README와 plugin skill `aviron-model-bringup:bringup`이다. 이 skill은 거기에 sungmin 운영 값, run 전후에 운영자가 하는 일, 기록 규칙, myA0 전원 복구를 더한다. 둘이 다르면 명령·동작은 aviron-skills, 운영 값·기록은 이 skill을 따른다.
+BOS N1 A0 단일 장치에서 HF 모델을 에이전트로 bring-up하는 작업의 입구다. 11-30부터 단계별 파이프라인(0.57.x, aviron-skills branch `develop-legacy`)을 쓰지 않고 **lean 파이프라인**(aviron-skills branch `develop`)을 쓴다. 12-04에 branch 이름을 바꿨다: 그 전 문서의 `develop-lean`이 지금의 `develop`이고, 그 전의 `develop`이 `develop-legacy`다. run 명령과 wrapper 동작의 원본은 aviron-skills의 README와 plugin skill `aviron-model-bringup:bringup`이다. 이 skill은 거기에 sungmin 운영 값, run 전후에 운영자가 하는 일, 기록 규칙, myA0 전원 복구를 더한다. 둘이 다르면 명령·동작은 aviron-skills, 운영 값·기록은 이 skill을 따른다.
 
 단계별 파이프라인의 지침(run.md, watcher.md, 변경 관문)은 이 plugin 0.3.43까지에 있다(git 기록). 그 run을 다시 돌릴 때만 본다.
 
 ## 시작할 때
 
-sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/장기검토/lean/문제정리.md`, `aviron-skills/results/README.md`와 작업할 모델의 `results/<모델>/README.md`를 읽는다. 현재 기준(aviron-skills `develop-lean` commit과 plugin version, aviron-transformers `develop` commit, tt-metal-e2 commit, 돌고 있는 run)과 남은 할 일을 먼저 요약한다.
+sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/장기검토/lean/문제정리.md`, `aviron-skills/results/README.md`와 작업할 모델의 `results/<모델>/README.md`를 읽는다. 현재 기준(aviron-skills `develop` commit과 plugin version, aviron-transformers `develop` commit, tt-metal-e2 commit, 돌고 있는 run)과 남은 할 일을 먼저 요약한다.
 
 ## 구성
 
 | 것 | 위치 |
 |---|---|
-| plugin 넷 | host clone `~/repo/aviron-skills`, branch `develop-lean`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-benchmark`(끝난 포팅의 벤치마크) |
+| plugin 넷 | host clone `~/repo/aviron-skills`, branch `develop`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-benchmark`(끝난 포팅의 벤치마크) |
 | wrapper | `~/repo/aviron-skills/plugins/aviron-model-bringup/bin/lean`. clone에서 실행한다. 설치본은 chat의 skill 목록용이다 |
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `NOTES.md`, `REPORT.md`, `result.json`, `refs/`, run 전용 e2 `e2/`) |

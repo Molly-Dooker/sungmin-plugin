@@ -1,8 +1,8 @@
 {
   "name": "sungmin",
   "displayName": "Sungmin Work Skills",
-  "version": "0.4.3",
-  "description": "sungmin 작업 지침: A0 모델 브링업(aviron-skills develop-lean의 lean 파이프라인: run 시작·운영, 벤치마크, 전원 복구).",
+  "version": "0.4.4",
+  "description": "sungmin 작업 지침: A0 모델 브링업(aviron-skills develop의 lean 파이프라인: run 시작·운영, 벤치마크, 전원 복구).",
   "author": {
     "name": "sungmin"
   },
