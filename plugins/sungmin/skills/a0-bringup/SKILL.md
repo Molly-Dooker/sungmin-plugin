@@ -19,8 +19,8 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 |---|---|
 | plugin 넷 | host clone `~/repo/aviron-skills`, branch `develop`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-benchmark`(끝난 포팅의 벤치마크) |
 | wrapper | `~/repo/aviron-skills/plugins/aviron-model-bringup/bin/lean`. clone에서 실행한다. 설치본은 chat의 skill 목록용이다 |
-| run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`). 에이전트가 host에서 돈 run(`--agent-on host`, 0.6.0~0.7.8의 기본)은 `NOTES.md`, `REPORT.md`, `result.json`이 여기 `work/`에 있다 |
-| 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`; 에이전트가 myA0에서 돌 때는 `NOTES.md`, `REPORT.md`, `result.json`도) |
+| run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
+| 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`, 에이전트의 `NOTES.md`, `REPORT.md`, `result.json`) |
 | 실행 환경 | myA0 `/home/bos/repo` (`tt-metal-e2`, `aviron-transformers`, `python_env`, `vllm-aviron-plugin`). run은 읽기만 한다 |
 | 보관본 | 끝난 run의 최종 코드, 기준 commit 대비 diff, 노트·보고서·log. myA0 `/home/bos/bt_work/_archive/<작업 폴더 이름>/`과 host `~/lean_runs/_archive/` 두 벌 |
 | 문서 | sungmin `aviron-skills/results/<모델>/`(모델별 결과: 모델 폴더에 `README.md`, 그 아래 run마다 폴더 `01_<시작 날짜>/`, `02_<시작 날짜>/`에 흐름별 `01_bringup`·`02_kernel`·`03_optimize`·`04_benchmark`와 개선 후보 `05_improvements`), `aviron-skills/장기검토/lean/`(문제 정리, 검토), `aviron-skills/_legacy/rounds/`(단계별 파이프라인, 고치지 않는다) |
@@ -35,9 +35,9 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 
 ## 에이전트 위치와 계정
 
-- **run 에이전트는 myA0에서 돈다**(aviron-model-bringup 0.7.9, aviron-kernel-bringup 0.6.2부터 기본. model run과 그 run이 띄우는 kernel run 모두). wrapper(`lean`, `kb`)는 host에서 돌며 ssh로 에이전트를 띄우고 지켜본다. `--agent-on host`를 주면 전처럼 host에서 돈다.
-- **myA0의 Claude Code 로그인이 필요하다.** 12-04에 로그아웃한 상태다(`ssh myA0 '~/.local/bin/claude auth status'`로 확인). 로그인은 사용자가 myA0에서 직접 한다(작업 계정 A). 로그인돼 있지 않으면 run을 띄우지 않고 사용자에게 알린다.
-- **host의 Claude 설정은 하나다.** `claude`는 `~/.claude`를 쓴다(12-05에 `~/.claude-a`와 alias `claude_user`를 없앰). `--agent-on host`로 띄울 때 `--agent-env CLAUDE_CONFIG_DIR`을 주지 않는다.
+- **run 에이전트는 myA0에서 돈다**(model run과 그 run이 띄우는 kernel run 모두. aviron-model-bringup 0.10.0, aviron-kernel-bringup 0.8.0에서 `--agent-on`과 host 배치를 없앴다). wrapper(`lean`, `kb`)는 host에서 돌며 ssh로 에이전트를 띄우고 지켜본다.
+- **myA0의 Claude Code 로그인이 필요하다.** `ssh myA0 '~/.local/bin/claude auth status'`로 확인한다. 로그인은 사용자가 myA0에서 직접 한다(작업 계정 A). 로그인돼 있지 않으면 run을 띄우지 않고 사용자에게 알린다.
+- **host의 Claude 설정은 하나다.** `claude`는 `~/.claude`를 쓴다(12-05에 `~/.claude-a`와 alias `claude_user`를 없앰).
 - **sandbox:** 에이전트는 도는 PC의 bubblewrap 안에서 돈다. myA0에서는 홈에서 자기 작업 폴더, plugin 사본과 실행 환경 `/home/bos/repo`(둘 다 읽기 전용), HF cache, `~/.ssh`(읽기 전용)만 본다. 다른 run의 작업 폴더, 보관본, `kb_work`는 없다. 에이전트가 띄운 job도 같은 격리 안에서 돈다(12-04 myA0에서 확인: 격리 안에서 A0 open, HF tokenizer, `bos1@5090_2` 접속).
 - **blind의 범위:** 다른 작업 폴더와 보관본은 sandbox가 막는다. 실행 환경 안의 제외 대상(`/home/bos/repo/aviron-transformers`, `tt-metal-e2/models`)과 web은 guard가 명령의 글자를 대조하는 것뿐이다. 네트워크와 ssh(myA0의 열쇠로 닿는 다른 PC), `/proc/<pid>/root`도 열려 있다. 결과를 "에이전트가 시도해도 못 봤다"는 근거로 쓰지 않는다.
 - **GPU PC:** 에이전트가 myA0에서 `ssh bos1@5090_2`(3, 4)로 직접 쓴다(`prompts/gpu.md`).
@@ -70,20 +70,20 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 
 ## run이 도는 동안
 
-- **실행 환경과 gate를 바꾸지 않는다.** myA0 `/home/bos/repo` 아래 checkout(특히 `aviron-transformers`), host clone의 `criteria.json`·`scripts/check_goal.py`를 run 중에 바꾸면 gate가 "환경이 바뀌었다"로 실패한다(11-30 실제로 겪음). host의 에이전트는 clone의 지침과 러너를 그대로 읽으므로 run 중에는 clone의 plugin도 고치지 않는다(고친 것이 도는 run에 바로 반영된다). 설치본은 바꿔도 된다.
+- **실행 환경과 gate를 바꾸지 않는다.** myA0 `/home/bos/repo` 아래 checkout(특히 `aviron-transformers`), host clone의 `criteria.json`·`scripts/check_goal.py`를 run 중에 바꾸면 gate가 "환경이 바뀌었다"로 실패한다(11-30 실제로 겪음). wrapper는 gate와 kernel run을 clone에서 돌리므로 run 중에는 clone의 plugin도 고치지 않는다. 설치본은 바꿔도 된다.
 - **장치 명령이 도는 중에는 러너를 죽이지 않는다.** 멈출 때는 `lean stop <run 폴더>`를 쓴다. 이미 도는 장치 명령은 끝까지 간다.
-- 상태는 `lean status <run 폴더>`와 `NOTES.md`(host run 폴더의 `work/`)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
+- 상태는 `lean status <run 폴더>`와 `NOTES.md`(myA0 작업 폴더)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
 - 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다.
 - 장치 hang은 wrapper가 묻지 않고 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 수동 복구는 [references/power.md](references/power.md).
 
 ## run이 끝나면
 
-1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(host run 폴더의 `work/`)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
+1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(myA0 작업 폴더)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
 2. **벤치마크는 운영자가 따로 잰다**(plugin `aviron-model-benchmark`의 `bin/bench ref|device|report`): MMLU, 이미지 모델은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
 3. run이 고친 공용 코드(`SHARED_CHANGES.md`, aviron-transformers의 `modules/` 등)는 `develop`과 대조해 사용자에게 보고한다. `develop`에는 사용자를 거쳐 올린다.
 4. run에서 본 문제는 그 run 폴더의 `aviron-skills/results/<모델>/<run 폴더>/05_improvements.md`(개선 후보)에 적는다(세션이 바뀔 때마다). 맨 위 "반영 여부"에 체크박스 한 줄, 아래에 필수·권장·비권장으로 나눠 현상, 이유, 권장안(필수와 권장만), 상태를 쓴다. 번호는 모델과 run을 넘어 이어지고 다음 번호는 `results/README.md`에 있다. 12-04 전에는 `장기검토/lean/문제정리.md` 한 문서였다. 모델의 결과는 `aviron-skills/results/<모델>/`에 쓴다: 최종 숫자와 남은 것은 모델 폴더의 `README.md`, 과정은 run 폴더(`01_<시작 날짜>/`, 다음 run은 `02_<시작 날짜>/`)의 흐름별 문서(`01_bringup.md` bring-up run, `02_kernel.md` 새 op, `03_optimize.md` 최적화 run, `04_benchmark.md` 벤치마크). 같은 모델을 처음부터 다시 돌리면 새 run 폴더를 만들고 앞 run의 문서에 절을 더하지 않는다. 한 run 폴더에서 이어 간 최적화 run과 벤치마크는 같은 run 폴더에 쓴다. 공유용 요약 `00_summary.md`는 사용자가 요청할 때만 만든다. 문서는 모델마다 따로 쓰고 여러 모델을 한 문서에 묶지 않는다. 형식은 `aviron-skills/AGENTS.md` "결과 폴더"를 따른다.
 5. **run이 남긴 matmul sweep을 표에 합친다.** 작업 폴더에 `matmul_sweep/`가 있으면 그 log를 host로 가져와 aviron-skills clone에서 `plugins/aviron-model-bringup/scripts/hw_probe.py table <log들> > matmul_table.json.new`로 합친다. 실패(`failed`)가 는 항목과 1위가 바뀐 항목을 보고 `matmul_table.json`을 바꿔 commit한다. 표의 e2 commit이 run의 실행 환경과 다르면 합치지 않고 사용자에게 알린다(e2가 바뀌면 표를 다시 잰다).
-6. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사하고, 에이전트가 host에서 돈 run이면 host run 폴더 `work/`의 `NOTES.md`, `REPORT.md`, `result.json`을 두 보관본에 넣는다(그때 이 셋은 myA0 작업 폴더에 없다).
+6. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
 7. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
 
 ## 최적화 run
