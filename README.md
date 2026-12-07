@@ -19,8 +19,9 @@ sungmin-plugin/
 | skill | 내용 |
 |---|---|
 | `a0-bringup` | A0 브링업 입구(aviron-skills `develop`의 lean 파이프라인: 구성, 장비, run 시작 값, run 전후 운영자 작업, plugin 변경 기준, 기록). `references/power.md` 스마트 플러그·myA0 hang 수동 복구(wrapper가 못 할 때). `scripts/archive_ws.sh` 끝난 run의 작업 폴더 보관 |
+| `agy-subagent` | agy(Antigravity CLI)를 서브 에이전트로 한 번 돌리기: 권한 수준 read·edit·run·full, `scripts/agy_run.sh`(agy 권한 규칙과 bubblewrap), `scripts/test_agy_run.sh`(수준별 실제 동작 시험), 시험으로 확인한 agy 권한 동작 |
 
-`a0-bringup`은 해당 작업을 지시하면 description으로 자동 선택된다. `/sungmin:<skill>`로 부르면 그 skill의 절차(예: "시작할 때")를 바로 실행한다.
+각 skill은 해당 작업을 지시하면 description으로 자동 선택된다. `/sungmin:<skill>`로 부르면 그 skill의 절차(예: "시작할 때")를 바로 실행한다.
 
 작성 규칙:
 
