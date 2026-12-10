@@ -63,6 +63,7 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 
 시작 직후:
 
+- **packet이 있는 모델**(aviron-skills clone의 `packets/<모델>/`: AutoMoT, Alpamayo2-Edge)은 그 `MODEL.md`를 작업 폴더 `refs/operator/MODEL.md`로 복사한다. 그 모델만의 구조·mask·perf 단위가 여기에만 있다(12-10에 plugin 지침에서 옮김). 기준값 만드는 법과 목표 조합은 packet의 `README.md`에 있다. 새 모델의 준비물도 plugin 지침이 아니라 packet에 둔다.
 - 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개)). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
 - **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
 - 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 `NOTES.md` 끝에 그 문서를 가리키는 운영자 메모를 쓰고 `lean handover`로 이어 간다.
