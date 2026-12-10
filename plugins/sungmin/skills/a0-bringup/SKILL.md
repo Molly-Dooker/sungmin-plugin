@@ -22,6 +22,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`, 에이전트의 `NOTES.md`, `REPORT.md`, `result.json`) |
 | 실행 환경 | myA0 `/home/bos/repo` (`tt-metal-e2`, `aviron-transformers`, `python_env`, `vllm-aviron-plugin`). run은 읽기만 한다 |
+| 참고 저장소 | myA0 `/home/bos/repo`의 upstream `tt-metal`(`main`만 받음)과 `tt-isa-documentation`(12-10부터). blind가 아닌 run의 자료다. wrapper(`lean start`, `lean handover`, `kb start`)가 run을 시작할 때 이 둘과 `tt-metal-e2`를 fetch한다 |
 | 보관본 | 끝난 run의 최종 코드, 기준 commit 대비 diff, 노트·보고서·log. myA0 `/home/bos/bt_work/_archive/<작업 폴더 이름>/`과 host `~/lean_runs/_archive/` 두 벌 |
 | 커널 모음 | aviron-transformers `kernels/`(12-07부터): 지난 run이 만든 새 device op(`ops/`)과 기존 커널 변경(`patches/`), 적용 도구 `apply.py`. tt-metal-e2에는 올리지 않고 여기에 둔다. run의 에이전트는 새 op이나 커널 요청 전에 여기를 먼저 보고 자기 e2 사본에 적용한다(blind run도 읽을 수 있다) |
 | 문서 | sungmin `aviron-skills/results/<모델>/`(모델별 결과: 모델 폴더에 `README.md`, 그 아래 run마다 폴더 `01_<시작 날짜>/`, `02_<시작 날짜>/`에 흐름별 `01_bringup`·`02_kernel`·`03_optimize`·`04_benchmark`, 개선 후보 `05_improvements`, 공유용 요약 `00_summary`), `aviron-skills/장기검토/lean/`(문제 정리, 검토), `aviron-skills/_legacy/rounds/`(단계별 파이프라인, 고치지 않는다) |
@@ -72,6 +73,7 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 
 ## run이 도는 동안
 
+- **e2의 기준 commit은 checkout이다.** wrapper의 fetch는 `origin/develop` 같은 다른 branch의 기록만 받아 오고 checkout을 옮기지 않는다. 기준은 누가 `git pull`을 할 때만 올라간다. 올릴 때는 e2 build, `matmul_table.json`, `hw_constants.json`, `kernels/`의 op과 patch 적용을 새 commit에서 다시 확인한다(모두 지금 기준에서 잰 것이다). run의 에이전트는 기준보다 앞선 `origin/develop`을 다른 branch와 같은 자료로 읽는다.
 - **실행 환경과 gate를 바꾸지 않는다.** myA0 `/home/bos/repo` 아래 checkout(특히 `aviron-transformers`), host clone의 `criteria.json`·`scripts/check_goal.py`를 run 중에 바꾸면 gate가 "환경이 바뀌었다"로 실패한다(11-30 실제로 겪음). wrapper는 gate와 kernel run을 clone에서 돌리므로 run 중에는 clone의 plugin도 고치지 않는다. 설치본은 바꿔도 된다.
 - **장치 명령이 도는 중에는 러너를 죽이지 않는다.** 멈출 때는 `lean stop <run 폴더>`를 쓴다. 이미 도는 장치 명령은 끝까지 간다.
 - 상태는 `lean status <run 폴더>`와 `NOTES.md`(myA0 작업 폴더)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
