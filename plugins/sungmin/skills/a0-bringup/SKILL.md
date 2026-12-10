@@ -50,7 +50,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 ```bash
 plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --model opus --effort high \
   --max-batch 4 --budget-hours 14 --blind --exclude '<끝난 포팅의 경로 regex>' \
-  --target skeleton,vision,regression,batch,perf,long,serving     # 텍스트 모델은 vision을 뺀다
+  --target skeleton,vision,batch,perf,long,serving     # 텍스트 모델은 vision을 뺀다
 ```
 
 시작 전 확인(따로 적지 않은 것은 myA0):
@@ -59,7 +59,7 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 - 장치가 비어 있고(`/sys/module/bos/refcnt` 0) 다른 run의 wrapper가 없다(`pgrep -af 'lean _loop'`, host).
 - `/home/bos/repo/aviron-transformers`가 `develop`의 기대 commit에 있다. run은 이 checkout에서 시작한다.
 - 디스크 여유(run 하나에 weight cache와 e2 사본으로 수십 GB), `plugstatus`가 on.
-- myA0 HF cache에 대상 모델과 regression 시험의 checkpoint(`meta-llama/Llama-3.2-1B-Instruct`, `RedHatAI/Llama-3.2-1B-Instruct-quantized.w8a8`)가 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다.
+- myA0 HF cache에 대상 모델이 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다. 목표 `regression`은 bringup 0.15.0에서 없앴다(12-10): 그 전 run을 handover할 때는 `--target`에서 `regression`을 뺀다(남기면 gate가 "no criteria for this target"으로 실패한다).
 
 시작 직후:
 
