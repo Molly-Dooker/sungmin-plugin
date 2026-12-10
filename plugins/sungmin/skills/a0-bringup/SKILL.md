@@ -67,7 +67,7 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 - **packet이 있는 모델**(aviron-skills clone의 `packets/<모델>/`: AutoMoT, Alpamayo2-Edge)은 그 `MODEL.md`를 작업 폴더 `refs/operator/MODEL.md`로 복사한다. 그 모델만의 구조·mask·perf 단위가 여기에만 있다(12-10에 plugin 지침에서 옮김). 기준값 만드는 법과 목표 조합은 packet의 `README.md`에 있다. 새 모델의 준비물도 plugin 지침이 아니라 packet에 둔다.
 - 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개)). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
 - **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
-- 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 `NOTES.md` 끝에 그 문서를 가리키는 운영자 메모를 쓰고 `lean handover`로 이어 간다.
+- 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 작업 폴더의 `OPERATOR.md`에 그 문서를 가리키는 메모를 쓰고 `lean handover`로 이어 간다.
 
 새 op: 에이전트가 run 첫머리에 "새 메커니즘이고 맞는 op이 없다"고 판정하면 명세를 쓰고 세션을 끝낸다. wrapper가 kernel bring-up run을 띄워(`--kernel-hours`, 기본 6) op을 run 전용 e2에 합치고 에이전트를 재개한다. wrapper는 커널 run 전에 요청의 기준 계산을 CPU에서 돌려 보고, 안 돌면 오류를 에이전트에게 돌려준다. 커널 run이 `BLOCKED`로 끝나면 run은 그 사유로 `STOPPED` 한다: op이 완성돼 있을 수 있으니 사유를 사용자에게 보고하고, 풀리면 `lean handover … --e2-add`로 이어 간다. 이미 있는 op을 주려면 `--e2-add '<git 위치>#<branch>'`를 쓴다. 공용 e2는 건드리지 않는다.
 
@@ -75,7 +75,8 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 
 - **e2의 기준 commit은 checkout이다.** wrapper의 fetch는 `origin/develop` 같은 다른 branch의 기록만 받아 오고 checkout을 옮기지 않는다. 기준은 누가 `git pull`을 할 때만 올라간다. 올릴 때는 e2 build, `matmul_table.json`, `hw_constants.json`, `kernels/`의 op과 patch 적용을 새 commit에서 다시 확인한다(모두 지금 기준에서 잰 것이다). run의 에이전트는 기준보다 앞선 `origin/develop`을 다른 branch와 같은 자료로 읽는다.
 - **실행 환경과 gate를 바꾸지 않는다.** myA0 `/home/bos/repo` 아래 checkout(특히 `aviron-transformers`), host clone의 `criteria.json`·`scripts/check_goal.py`를 run 중에 바꾸면 gate가 "환경이 바뀌었다"로 실패한다(11-30 실제로 겪음). wrapper는 gate와 kernel run을 clone에서 돌리므로 run 중에는 clone의 plugin도 고치지 않는다. 설치본은 바꿔도 된다.
-- **장치 명령이 도는 중에는 러너를 죽이지 않는다.** 멈출 때는 `lean stop <run 폴더>`를 쓴다. 이미 도는 장치 명령은 끝까지 간다.
+- **장치 명령이 도는 중에는 러너를 죽이지 않는다.** 멈출 때는 `lean stop <run 폴더>`를 쓴다. 이미 도는 장치 명령은 끝까지 간다. run을 결과와 함께 끝낼 때는 `lean stop --finish`를 쓴다: 마감 세션 하나와 gate 한 번 뒤에 멈추고, 마지막 상태를 손으로 다시 돌려 확인하지 않아도 된다.
+- **에이전트에게 전할 메모는 작업 폴더의 `OPERATOR.md`에 덧붙인다**(`NOTES.md` 끝이 아니다). wrapper가 새로 더한 부분을 다음 세션의 prompt에 붙인다. 도는 세션에는 끼어들지 않으므로 바로 전하려면 `lean handover`로 세션을 바꾼다.
 - 상태는 `lean status <run 폴더>`와 `NOTES.md`(myA0 작업 폴더)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
 - 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다.
 - 장치 hang은 wrapper가 묻지 않고 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 수동 복구는 [references/power.md](references/power.md).
