@@ -20,7 +20,7 @@ repo() {  # <clone dir> <name> <state file with the base commit>
     base=$(head -1 "state/$3" 2>/dev/null | cut -d' ' -f1)
     [ -n "$base" ] || base=$(git -C "$d" log --grep='^base without the excluded files' --format=%H -1)
     [ -n "$base" ] || { echo "$name: no base commit found" >&2; return 1; }
-    # a blind run's base is its own commit on top of the shared repository's commit; a kernel run's base is that commit itself
+    # a clean-room run's base is its own commit on top of the shared repository's commit; a kernel run's base is that commit itself
     # (a root commit; the shared commit is in state/<repo>.source, and state/e2.added names a branch merged before it)
     if git -C "$d" log -1 --format=%s "$base" | grep -q '^base without the excluded files'; then
         src=$(head -1 "state/${3%.base}.source" 2>/dev/null || true)
@@ -31,7 +31,7 @@ repo() {  # <clone dir> <name> <state file with the base commit>
     {
         echo "branch $(git -C "$d" branch --show-current)"
         echo "head $(git -C "$d" rev-parse HEAD)"
-        echo "base $base   (the run's own first commit: the source commit without the files a blind run hides)"
+        echo "base $base   (the run's own first commit: the source commit without the files a clean-room run hides)"
         echo "source $src   (the commit of the shared repository the run started from; apply $name.diff on this)"
         echo "uncommitted $(git -C "$d" status --short | wc -l)"
     } > "$A/$name.base.txt"

@@ -22,9 +22,9 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`, 에이전트의 `NOTES.md`, `REPORT.md`, `result.json`) |
 | 실행 환경 | myA0 `/home/bos/repo` (`tt-metal-e2`, `aviron-transformers`, `python_env`, `vllm-aviron-plugin`). run은 읽기만 한다 |
-| 참고 저장소 | myA0 `/home/bos/repo`의 upstream `tt-metal`(`main`만 받음)과 `tt-isa-documentation`(12-10부터). blind가 아닌 run의 자료다. wrapper(`lean start`, `lean handover`, `kb start`)가 run을 시작할 때 이 둘과 `tt-metal-e2`를 fetch한다 |
+| 참고 저장소 | myA0 `/home/bos/repo`의 upstream `tt-metal`(`main`만 받음)과 `tt-isa-documentation`(12-10부터). clean-room이 아닌 run의 자료다. wrapper(`lean start`, `lean handover`, `kb start`)가 run을 시작할 때 이 둘과 `tt-metal-e2`를 fetch한다 |
 | 보관본 | 끝난 run의 최종 코드, 기준 commit 대비 diff, 노트·보고서·log. myA0 `/home/bos/bt_work/_archive/<작업 폴더 이름>/`과 host `~/lean_runs/_archive/` 두 벌 |
-| 커널 모음 | aviron-transformers `kernels/`(12-07부터): 지난 run이 만든 새 device op(`ops/`)과 기존 커널 변경(`patches/`), 적용 도구 `apply.py`. tt-metal-e2에는 올리지 않고 여기에 둔다. run의 에이전트는 새 op이나 커널 요청 전에 여기를 먼저 보고 자기 e2 사본에 적용한다(blind run도 읽을 수 있다) |
+| 커널 모음 | aviron-transformers `kernels/`(12-07부터): 지난 run이 만든 새 device op(`ops/`)과 기존 커널 변경(`patches/`), 적용 도구 `apply.py`. tt-metal-e2에는 올리지 않고 여기에 둔다. run의 에이전트는 새 op이나 커널 요청 전에 여기를 먼저 보고 자기 e2 사본에 적용한다(clean-room run도 읽을 수 있다) |
 | 문서 | sungmin `aviron-skills/results/<모델>/`(모델별 결과: 모델 폴더에 `README.md`, 그 아래 run마다 폴더 `01_<시작 날짜>/`, `02_<시작 날짜>/`에 흐름별 `01_bringup`·`02_kernel`·`03_optimize`·`04_benchmark`, 개선 후보 `05_improvements`, 공유용 요약 `00_summary`), `aviron-skills/장기검토/lean/`(문제 정리, 검토), `aviron-skills/_legacy/rounds/`(단계별 파이프라인, 고치지 않는다) |
 
 ## 장비
@@ -41,7 +41,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 - **myA0의 Claude Code 로그인이 필요하다.** `ssh myA0 '~/.local/bin/claude auth status'`로 확인한다. 로그인은 사용자가 myA0에서 직접 한다(작업 계정 A). 로그인돼 있지 않으면 run을 띄우지 않고 사용자에게 알린다.
 - **host의 Claude 설정은 하나다.** `claude`는 `~/.claude`를 쓴다(12-05에 `~/.claude-a`와 alias `claude_user`를 없앰).
 - **sandbox:** 에이전트는 도는 PC의 bubblewrap 안에서 돈다. myA0에서는 홈에서 자기 작업 폴더, plugin 사본과 실행 환경 `/home/bos/repo`(둘 다 읽기 전용), HF cache, `~/.ssh`(읽기 전용)만 본다. 다른 run의 작업 폴더, 보관본, `kb_work`는 없다. 에이전트가 띄운 job도 같은 격리 안에서 돈다(12-04 myA0에서 확인: 격리 안에서 A0 open, HF tokenizer, `bos1@5090_2` 접속).
-- **blind의 범위:** 다른 작업 폴더와 보관본은 sandbox가 막는다. 실행 환경 안의 제외 대상(`/home/bos/repo/aviron-transformers`, `tt-metal-e2/models`)과 web은 guard가 명령의 글자를 대조하는 것뿐이다. 네트워크와 ssh(myA0의 열쇠로 닿는 다른 PC), `/proc/<pid>/root`도 열려 있다. 결과를 "에이전트가 시도해도 못 봤다"는 근거로 쓰지 않는다.
+- **clean-room의 범위:** 다른 작업 폴더와 보관본은 sandbox가 막는다. 실행 환경 안의 제외 대상(`/home/bos/repo/aviron-transformers`, `tt-metal-e2/models`)과 web은 guard가 명령의 글자를 대조하는 것뿐이다. 네트워크와 ssh(myA0의 열쇠로 닿는 다른 PC), `/proc/<pid>/root`도 열려 있다. 결과를 "에이전트가 시도해도 못 봤다"는 근거로 쓰지 않는다.
 - **GPU PC:** 에이전트가 myA0에서 `ssh bos1@5090_2`(3, 4)로 직접 쓴다(`prompts/gpu.md`).
 
 ## run 시작
@@ -50,7 +50,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 
 ```bash
 plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --model opus --effort high \
-  --max-batch 4 --budget-hours 14 --blind --exclude '<끝난 포팅의 경로 regex>' \
+  --max-batch 4 --budget-hours 14 --clean-room --exclude '<끝난 포팅의 경로 regex>' \
   --target skeleton,vision,batch,perf,long,serving     # 텍스트 모델은 vision을 뺀다
 ```
 
