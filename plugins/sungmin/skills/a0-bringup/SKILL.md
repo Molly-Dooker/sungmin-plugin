@@ -17,7 +17,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 
 | 것 | 위치 |
 |---|---|
-| plugin 넷 | host clone `~/repo/aviron-skills`, branch `develop`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-benchmark`(끝난 포팅의 벤치마크) |
+| plugin 다섯 | host clone `~/repo/aviron-skills`, branch `develop`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-benchmark`(끝난 포팅의 벤치마크), `aviron-model-prep`(새 종류 모델의 준비: `packets/<모델>/`) |
 | wrapper | `~/repo/aviron-skills/plugins/aviron-model-bringup/bin/lean`. clone에서 실행한다. 설치본은 chat의 skill 목록용이다 |
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`, 에이전트의 `NOTES.md`, `REPORT.md`, `result.json`) |
@@ -32,7 +32,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `aviron-skills/results/README.md
 | 장비 | 쓰임 |
 |---|---|
 | myA0 | bring-up run, 처음 돌려 보는 설정의 측정. 스마트 플러그로 보드 전원 복구 가능 |
-| 5090_2 (`ssh 5090_2`, `~/lean_ref/venv/bin/python`) | GPU가 필요한 HF 기준값. 보드 PC의 CPU에서 장치 작업 옆에 HF를 돌리지 않는다 |
+| 5090_2 (`ssh 5090_2`, `~/lean_ref/venv/bin/python`) | GPU가 필요한 HF 기준값. 보드 PC의 CPU에서 장치 작업 옆에 HF를 돌리지 않는다. 주행 모델의 closed loop(AlpaSim `~/alpasim`, docker)도 여기서 돌고 A0 서버를 부른다 |
 | AI001, AI005 | 벤치마크 병행용. 다른 사람도 쓴다. 전원 복구 수단이 없다. 비어 있는지(`/sys/module/bos/refcnt` 0) 먼저 보고, myA0에서 이미 돌려 본 설정만 돌린다 |
 
 ## 에이전트 위치와 계정
@@ -81,6 +81,16 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 - 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다.
 - 장치 hang은 wrapper가 묻지 않고 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 수동 복구는 [references/power.md](references/power.md).
 
+## run 밖의 장치 작업
+
+끝난 run의 포팅으로 운영자가 데모, 시험, closed loop 서버를 돌릴 때다.
+
+- 그 run의 작업 폴더에서 job tool로 돌린다: `LEAN_WS=<작업 폴더> bash <작업 폴더>/plugin/device/job start --device <새 label> <최대 초> "<명령>"`. 명령 앞에 환경 script(작업 폴더의 `plugin/device/env.sh`를 부르고 cache를 따로 두는 것)를 source한다. log는 `<작업 폴더>/jobs/<label>.log`다.
+- 장치 명령은 한 번에 하나다. job tool이 `/tmp/tt-a0-host-work-<uid>.lock`을 잡는다. 시작 전 `/sys/module/bos/refcnt`가 0인지, 도는 run이 없는지 본다.
+- `--device` job에는 `job stop`을 쓰지 않는다. 서버는 자기 종료 요청(예: AlpaSim 서버의 `quit`)으로 장치를 닫고 끝나게 한다.
+- 고치는 곳은 작업 폴더의 clone이고, commit은 local에 둔다. `/home/bos/repo`는 고치지 않는다. e2를 다시 빌드할 때도 같은 환경 script를 source한다.
+- 바꾼 설정과 측정은 sungmin `aviron-skills/장기검토/vla/`(또는 그 모델의 검토 폴더) 문서에 남긴다. 세션을 넘길 때는 전달 문서를 쓴다(예: `11_alpamayo2_edge_alpasim_a0_전달_20261212.md`).
+
 ## run이 끝나면
 
 1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(myA0 작업 폴더)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
@@ -119,6 +129,8 @@ commit 메시지는 영어로 `aviron-model-bringup <version>: …` 형식을 �
 | run 명령, 옵션, wrapper 동작 | aviron-skills `README.md`, plugin skill `aviron-model-bringup:bringup` |
 | 에이전트가 따르는 지침(일곱 목표, 후보 선정, op) | aviron-skills `plugins/aviron-model-bringup/skills/model/` |
 | 최적화 run | plugin skill `aviron-model-optimize:optimize-run`, 에이전트 지침은 `plugins/aviron-model-optimize/skills/optimize/` |
+| 새 종류 모델의 준비(새 action 방식, modality, 출력) | plugin skill `aviron-model-prep:prep`, 결과는 aviron-skills `packets/<모델>/` |
 | 새 device op 하나만 만들기 | plugin skill `aviron-kernel-bringup:kernel-run` |
 | 벤치마크 | plugin skill `aviron-model-benchmark:benchmark` |
 | 보드 전원: 스마트 플러그 명령, myA0 수동 복구, sudo 설정 | [references/power.md](references/power.md) |
+| Alpamayo2-Edge AlpaSim closed loop와 A0 서버: 코드 위치, 실행, 환경, CPU·장치 분담 | sungmin `aviron-skills/장기검토/vla/11_alpamayo2_edge_alpasim_a0_전달_20261212.md` |

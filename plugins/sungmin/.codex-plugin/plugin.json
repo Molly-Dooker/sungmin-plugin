@@ -1,6 +1,6 @@
 {
   "name": "sungmin",
-  "version": "0.5.0",
+  "version": "0.5.7",
   "description": "sungmin 작업 지침: A0 모델 브링업(aviron-skills develop의 lean 파이프라인: run 시작·운영, 벤치마크, 전원 복구), agy(Antigravity CLI) 서브 에이전트 실행.",
   "author": {
     "name": "sungmin"
