@@ -1,11 +1,11 @@
 ---
 name: opencode-subagent
-description: 사용자가 OpenCode, BOS LiteLLM 또는 BOS Gemini(Hydrogen, Neon, Carbon)에 코드 분석·리뷰·수정·검증을 맡기라고 할 때 쓴다. Claude Code나 Codex에서 opencode run으로 작업을 위임하고 결과를 검증한다. 설치·설정 문의나 agy 지정 요청에는 쓰지 않는다.
+description: 사용자가 OpenCode를 지정해 BOS LiteLLM·BOS Gemini(Hydrogen, Neon, Carbon)에 코드 분석·리뷰·수정·검증을 맡기라고 할 때 쓴다. Claude Code나 Codex에서 opencode run으로 작업을 위임하고 결과를 검증한다. 설치·설정 문의나 Pi 지정 요청 및 하네스 미지정 일반 위임(pi-subagent)에는 쓰지 않는다.
 ---
 
 # OpenCode로 BOS Gemini에 작업 맡기기
 
-사용자가 위임한 범위만 넘긴다. 호출 방법만 물으면 실행하지 않는다. 일반 Gemini 요청에서 agy와 OpenCode를 동시에 부르지 않는다.
+사용자가 위임한 범위만 넘긴다. 호출 방법만 물으면 실행하지 않는다. 일반 Gemini·BOS LiteLLM 위임 요청에서 Pi와 OpenCode를 동시에 부르지 않는다.
 
 ## 작업 준비
 
