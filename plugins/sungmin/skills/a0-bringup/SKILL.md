@@ -17,7 +17,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 
 | 것 | 위치 |
 |---|---|
-| plugin 다섯 | host clone `~/repo/aviron-skills`, branch `develop`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-benchmark`(끝난 포팅의 벤치마크), `aviron-model-prep`(새 종류 모델의 준비: `packets/<모델>/`) |
+| plugin 네 개 | host clone `~/repo/aviron-skills`, branch `develop`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-prep`(새 종류 모델의 준비: `packets/<모델>/`) |
 | wrapper | `~/repo/aviron-skills/plugins/aviron-model-bringup/bin/lean`. clone에서 실행한다. 설치본은 chat의 skill 목록용이다 |
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`, 에이전트의 `NOTES.md`, `REPORT.md`, `result.json`) |
@@ -38,7 +38,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 ## 에이전트 위치와 계정
 
 - **run 에이전트는 myA0에서 돈다**(model run과 그 run이 띄우는 kernel run 모두. aviron-model-bringup 0.10.0, aviron-kernel-bringup 0.8.0에서 `--agent-on`과 host 배치를 없앴다). wrapper(`lean`, `kb`)는 host에서 돌며 ssh로 에이전트를 띄우고 지켜본다.
-- **myA0의 Claude Code 로그인이 필요하다.** `ssh myA0 '~/.local/bin/claude auth status'`로 확인한다. 로그인은 사용자가 myA0에서 직접 한다(작업 계정 A). 로그인돼 있지 않으면 run을 띄우지 않고 사용자에게 알린다.
+- myA0에서 선택한 러너의 로그인을 확인한다. Codex는 `ssh myA0 "~/.local/bin/codex login status"`, Claude Code는 `ssh myA0 "~/.local/bin/claude auth status"`를 쓴다. 로그인하지 않았다면 사용자에게 알린다.
 - **host의 Claude 설정은 하나다.** `claude`는 `~/.claude`를 쓴다(12-05에 `~/.claude-a`와 alias `claude_user`를 없앰).
 - **sandbox:** 에이전트는 도는 PC의 bubblewrap 안에서 돈다. myA0에서는 홈에서 자기 작업 폴더, plugin 사본과 실행 환경 `/home/bos/repo`(둘 다 읽기 전용), HF cache, `~/.ssh`(읽기 전용)만 본다. 다른 run의 작업 폴더, 보관본, `kb_work`는 없다. 에이전트가 띄운 job도 같은 격리 안에서 돈다(12-04 myA0에서 확인: 격리 안에서 A0 open, HF tokenizer, `bos1@5090_2` 접속).
 - **clean-room의 범위:** 다른 작업 폴더와 보관본은 sandbox가 막는다. 실행 환경 안의 제외 대상(`/home/bos/repo/aviron-transformers`, `tt-metal-e2/models`)과 web은 guard가 명령의 글자를 대조하는 것뿐이다. 네트워크와 ssh(myA0의 열쇠로 닿는 다른 PC), `/proc/<pid>/root`도 열려 있다. 결과를 "에이전트가 시도해도 못 봤다"는 근거로 쓰지 않는다.
@@ -54,11 +54,13 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
   --target skeleton,vision,batch,perf,long,serving     # 텍스트 모델은 vision을 뺀다
 ```
 
+Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner codex`로 바꾼다. 기본 모델은 `gpt-6.3-astra`이고 모델 브링업은 low, 커널 브링업과 최적화는 medium이다. 변경할 때만 `--model`, `--effort`를 지정한다. Prep은 현재 대화에서 직접 진행한다.
+
 시작 전 확인(따로 적지 않은 것은 myA0):
 
-- myA0: Claude Code가 로그인돼 있다(`~/.local/bin/claude auth status`), `bwrap`이 있다.
+- myA0에 선택한 러너와 `bwrap`이 있고 로그인 확인을 마쳤다.
 - 장치가 비어 있고(`/sys/module/bos/refcnt` 0) 다른 run의 wrapper가 없다(`pgrep -af 'lean _loop'`, host).
-- `/home/bos/repo/aviron-transformers`가 `develop`의 기대 commit에 있다. run은 이 checkout에서 시작한다.
+- `git -C /home/bos/repo/aviron-transformers rev-parse develop`으로 기준을 확인한다. 새 run은 로컬 `develop`에서 복제한다(`--transformers-ref`로 변경 가능). 공용 checkout이 `develop_backup`이어도 전환하지 않는다. handover는 기존 기준을 유지한다. 통합 모델의 설정은 `develop`의 `docs/lean7.md`와 `examples/<패키지>/README.md`를 참고하고 clean-room에서는 완성된 포팅 경로를 제외한다.
 - 디스크 여유(run 하나에 weight cache와 e2 사본으로 수십 GB), `plugstatus`가 on.
 - myA0 HF cache에 대상 모델이 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다. 목표 `regression`은 bringup 0.15.0에서 없앴다(12-10): 그 전 run을 handover할 때는 `--target`에서 `regression`을 뺀다(남기면 gate가 "no criteria for this target"으로 실패한다).
 
@@ -94,9 +96,9 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 ## run이 끝나면
 
 1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(myA0 작업 폴더)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
-2. **벤치마크는 운영자가 따로 잰다**(plugin `aviron-model-benchmark`의 `bin/bench ref|device|report`): MMLU, 이미지 모델은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
+2. **벤치마크는 운영자가 따로 잰다**. MMLU, 이미지 모델은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
 3. run이 고친 공용 코드(`SHARED_CHANGES.md`, aviron-transformers의 `modules/` 등)는 `develop`과 대조해 사용자에게 보고한다. `develop`에는 사용자를 거쳐 올린다.
-4. **run이 만든 새 op과 커널 변경은 `kernels/`에 넣을지 사용자에게 보고한다.** 넣을 때는 `kernels/README.md` "Adding one"대로 한다: op은 파일 그대로와 `register.patch`, 기존 커널 변경은 commit별 patch, 각 폴더에 README(무엇을, 어느 모델에서, 측정값). base 사본에 모두 적용해 build하고 단위 시험을 장치에서 돌린 뒤(`pytest --noconftest -p pytest_a0_device`) `develop`에 올리고, myA0 공용 checkout을 pull 한다. 한 모델의 운영 선택(draft check, LM head 축소 등)은 넣지 않는다.
+4. **run이 만든 새 op과 커널 변경은 `kernels/`에 넣을지 사용자에게 보고한다.** 넣을 때는 `kernels/README.md` "Adding one"대로 한다: op은 파일 그대로와 `register.patch`, 기존 커널 변경은 commit별 patch, 각 폴더에 README(무엇을, 어느 모델에서, 측정값). base 사본에 모두 적용해 build하고 단위 시험을 장치에서 돌린 뒤(`pytest --noconftest -p pytest_a0_device`) `develop`에 올리고, myA0에서 해당 브랜치의 worktree를 확인해 갱신한다. 한 모델의 운영 선택(draft check, LM head 축소 등)은 넣지 않는다.
 5. run에서 본 문제는 해당 run의 `05_improvements.md`에 기록한다. 번호는 `results/README.md`를 확인한다. 모델 README에는 현재 설정과 커밋, 측정 범위와 최종 수치, 재현 경로와 남은 일을 갱신한다. 흐름별 기록, 개선 후보, 공유용 요약, 부속 자료는 sungmin `aviron-skills/AGENTS.md`의 “결과 폴더” 규칙을 따른다.
 6. **run이 남긴 matmul sweep을 표에 합친다.** 작업 폴더에 `matmul_sweep/`가 있으면 그 log를 host로 가져와 aviron-skills clone에서 `plugins/aviron-model-bringup/scripts/hw_probe.py table <log들> > matmul_table.json.new`로 합친다. 실패(`failed`)가 는 항목과 1위가 바뀐 항목을 보고 `matmul_table.json`을 바꿔 commit한다. 표의 e2 commit이 run의 실행 환경과 다르면 합치지 않고 사용자에게 알린다(e2가 바뀌면 표를 다시 잰다).
 7. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
@@ -107,7 +109,7 @@ plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --mo
 끝난(`DONE`) bring-up run을 같은 run 폴더와 작업 폴더에서 이어 간다. 명령과 옵션의 원본은 plugin skill `aviron-model-optimize:optimize-run`이다.
 
 - 시작 전: 작업 폴더를 먼저 보관한다(같은 clone을 바꾼다).
-- `lean handover <run 폴더> … --target <기존 목표>,optimize --with-plugin <optimize plugin 폴더>`. 러너, 예산, 커널 수(`--max-ops`)는 띄우기 전에 사용자에게 확인한다. `--max-ops`는 그 handover부터 센다(bring-up 때의 요청은 세지 않는다).
+- `lean handover <run 폴더> … --target <기존 목표>,optimize --with-plugin aviron-model-optimize`. 러너, 예산, 커널 수(`--max-ops`)는 띄우기 전에 사용자에게 확인한다. `--max-ops`는 그 handover부터 센다(bring-up 때의 요청은 세지 않는다).
 - 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 벤치마크는 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
 
 ## plugin을 바꿀 때
@@ -131,6 +133,6 @@ commit 메시지는 영어로 `aviron-model-bringup <version>: …` 형식을 �
 | 최적화 run | plugin skill `aviron-model-optimize:optimize-run`, 에이전트 지침은 `plugins/aviron-model-optimize/skills/optimize/` |
 | 새 종류 모델의 준비(새 action 방식, modality, 출력) | plugin skill `aviron-model-prep:prep`, 결과는 aviron-skills `packets/<모델>/` |
 | 새 device op 하나만 만들기 | plugin skill `aviron-kernel-bringup:kernel-run` |
-| 벤치마크 | plugin skill `aviron-model-benchmark:benchmark` |
+| 벤치마크 | 별도로 측정한 결과를 `results/<모델>/<run>/04_benchmark.md`에 기록 |
 | 보드 전원: 스마트 플러그 명령, myA0 수동 복구, sudo 설정 | [references/power.md](references/power.md) |
 | Alpamayo2-Edge AlpaSim과 A0 서버의 코드 위치, 실행 환경, CPU와 장치 분담 | sungmin `aviron-skills/results/alpamayo2_edge/README.md`의 현재 재현 경로와 활성 run의 `handoff.md` |
