@@ -1,6 +1,6 @@
 ---
 name: agy-subagent
-description: agy(Google Antigravity CLI)를 서브 에이전트로 한 번 돌려 일을 맡기는 방법. 사용자가 agy·Antigravity·Gemini에게 조사, 코드 읽기, 코드 수정, 검증 실행을 맡기라고 하거나 다른 모델의 의견이 필요할 때 적용한다. 권한 수준(read, edit, run, full)을 고르는 기준, 실행 script, 실제로 시험해 확인한 agy 권한 동작과 함정을 담는다.
+description: agy(Google Antigravity CLI)를 서브 에이전트로 한 번 돌려 일을 맡기는 방법. 사용자가 agy·Antigravity·Gemini에게 조사, 코드 읽기, 코드 수정, 검증 실행을 맡기라고 하거나 다른 모델의 의견이 필요할 때 적용한다. OpenCode나 BOS LiteLLM을 지정한 위임은 opencode-subagent를 쓴다. 권한 수준(read, edit, run, full)을 고르는 기준, 실행 script, 실제로 시험해 확인한 agy 권한 동작과 함정을 담는다.
 ---
 
 # agy를 서브 에이전트로 쓰기
