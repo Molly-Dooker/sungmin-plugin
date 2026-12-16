@@ -64,10 +64,13 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - 디스크 여유(run 하나에 weight cache와 e2 사본으로 수십 GB), `plugstatus`가 on.
 - myA0 HF cache에 대상 모델이 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다. 목표 `regression`은 bringup 0.15.0에서 없앴다(12-10): 그 전 run을 handover할 때는 `--target`에서 `regression`을 뺀다(남기면 gate가 "no criteria for this target"으로 실패한다).
 
+- **action 모델의 판정 기준**. 시작 전에 packet의 README와 MODEL.md를 확인한다. 준비한 `action_policy.json`이 있으면 해당 모델의 시작 명령에 `--action-policy <packet>/action_policy.json`을 포함한다. 모델 ID, 기준 파일과 정밀도, 허용 오차의 근거, 최적화 중 형식 변경 허용 여부를 대조한다. 정책이 없는 기존 모델은 기존 절차를 유지한다. 예외는 사용자가 승인한 값과 사유만 전달한다. 형식과 적용 규칙은 bringup plugin의 `skills/model/references/action-policy.md`를 따른다.
+
 시작 직후:
 
-- **packet이 있는 모델**(aviron-skills clone의 `packets/<모델>/`: AutoMoT, Alpamayo2-Edge)은 그 `MODEL.md`를 작업 폴더 `refs/operator/MODEL.md`로 복사한다. 그 모델만의 구조·mask·perf 단위가 여기에만 있다(12-10에 plugin 지침에서 옮김). 기준값 만드는 법과 목표 조합은 packet의 `README.md`에 있다. 새 모델의 준비물도 plugin 지침이 아니라 packet에 둔다.
+- **packet이 있는 모델**(aviron-skills clone의 `packets/<모델>/`: AutoMoT, Alpamayo2-Edge, DiffusionDrive V2 SEL 등)은 그 `MODEL.md`를 작업 폴더 `refs/operator/MODEL.md`로 복사한다. 그 모델만의 구조·mask·perf 단위가 여기에만 있다(12-10에 plugin 지침에서 옮김). 기준값 만드는 법과 목표 조합은 packet의 `README.md`에 있다. 새 모델의 준비물도 plugin 지침이 아니라 packet에 둔다.
 - 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개)). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
+- **action 정책을 전달한 run**은 기준 파일 배치 후 작업 폴더에서 `python3 plugin/scripts/action_policy.py`로 파일 수와 해시를 확인한다. 출력과 host `run.json`의 `action_policy`를 대조한다. 불일치하면 원본과 배치 경로를 먼저 확인하고, 실행 중인 정책이나 기준값을 임의로 바꾸지 않는다.
 - **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
 - 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 작업 폴더의 `OPERATOR.md`에 그 문서를 가리키는 메모를 쓰고 `lean handover`로 이어 간다.
 
@@ -110,6 +113,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 - 시작 전: 작업 폴더를 먼저 보관한다(같은 clone을 바꾼다).
 - `lean handover <run 폴더> … --target <기존 목표>,optimize --with-plugin aviron-model-optimize`. 러너, 예산, 커널 수(`--max-ops`)는 띄우기 전에 사용자에게 확인한다. `--max-ops`는 그 handover부터 센다(bring-up 때의 요청은 세지 않는다).
+- action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
 - 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 벤치마크는 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
 
 ## plugin을 바꿀 때
