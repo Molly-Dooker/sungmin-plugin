@@ -60,7 +60,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 - myA0에 선택한 러너와 `bwrap`이 있고 로그인 확인을 마쳤다.
 - 장치가 비어 있고(`/sys/module/bos/refcnt` 0) 다른 run의 wrapper가 없다(`pgrep -af 'lean _loop'`, host).
-- `git -C /home/bos/repo/aviron-transformers rev-parse develop`으로 기준을 확인한다. 새 run은 로컬 `develop`에서 복제한다(`--transformers-ref`로 변경 가능). 공용 checkout이 `develop_backup`이어도 전환하지 않는다. handover는 기존 기준을 유지한다. 통합 모델의 설정은 `develop`의 `docs/lean7.md`와 `examples/<패키지>/README.md`를 참고하고 clean-room에서는 완성된 포팅 경로를 제외한다.
+- `git -C /home/bos/repo/aviron-transformers rev-parse develop`으로 기준을 확인한다. 새 run은 로컬 `develop`에서 복제한다(`--transformers-ref`로 변경 가능). 공용 checkout은 `develop`이 기본이다. 다른 브랜치라면 `git -C /home/bos/repo/aviron-transformers worktree list`로 점유 상태를 확인하고 run을 위해 임의로 전환하지 않는다. handover는 기존 기준을 유지한다. 통합 모델의 설정은 `develop`의 `docs/lean7.md`와 `examples/<패키지>/README.md`를 참고하고 clean-room에서는 완성된 포팅 경로를 제외한다.
 - 디스크 여유(run 하나에 weight cache와 e2 사본으로 수십 GB), `plugstatus`가 on.
 - myA0 HF cache에 대상 모델이 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다. 목표 `regression`은 bringup 0.15.0에서 없앴다(12-10): 그 전 run을 handover할 때는 `--target`에서 `regression`을 뺀다(남기면 gate가 "no criteria for this target"으로 실패한다).
 
@@ -101,7 +101,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 4. **run이 만든 새 op과 커널 변경은 `kernels/`에 넣을지 사용자에게 보고한다.** 넣을 때는 `kernels/README.md` "Adding one"대로 한다: op은 파일 그대로와 `register.patch`, 기존 커널 변경은 commit별 patch, 각 폴더에 README(무엇을, 어느 모델에서, 측정값). base 사본에 모두 적용해 build하고 단위 시험을 장치에서 돌린 뒤(`pytest --noconftest -p pytest_a0_device`) `develop`에 올리고, myA0에서 해당 브랜치의 worktree를 확인해 갱신한다. 한 모델의 운영 선택(draft check, LM head 축소 등)은 넣지 않는다.
 5. run에서 본 문제는 해당 run의 `05_improvements.md`에 기록한다. 번호는 `results/README.md`를 확인한다. 모델 README에는 현재 설정과 커밋, 측정 범위와 최종 수치, 재현 경로와 남은 일을 갱신한다. 흐름별 기록, 개선 후보, 공유용 요약, 부속 자료는 sungmin `aviron-skills/AGENTS.md`의 “결과 폴더” 규칙을 따른다.
 6. **run이 남긴 matmul sweep을 표에 합친다.** 작업 폴더에 `matmul_sweep/`가 있으면 그 log를 host로 가져와 aviron-skills clone에서 `plugins/aviron-model-bringup/scripts/hw_probe.py table <log들> > matmul_table.json.new`로 합친다. 실패(`failed`)가 는 항목과 1위가 바뀐 항목을 보고 `matmul_table.json`을 바꿔 commit한다. 표의 e2 commit이 run의 실행 환경과 다르면 합치지 않고 사용자에게 알린다(e2가 바뀌면 표를 다시 잰다).
-7. **작업 폴더를 보관한다.** `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
+7. **작업 폴더를 보관한다.** 보관 도구는 일반 clone과 연결된 Git 작업 트리의 HEAD까지 보관한다. 미커밋 변경이나 추적되지 않은 파일이 있으면 중단한다. 이때 변경은 별도 패치(`git diff --binary HEAD`)로, 필요한 미추적 파일은 따로 복사해 복원 여부를 확인한다. 보관을 위해 원본 변경을 버리지 않는다. `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
 8. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
 
 ## 최적화 run

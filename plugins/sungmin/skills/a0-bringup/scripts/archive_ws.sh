@@ -7,7 +7,19 @@
 # Deletes nothing.
 set -euo pipefail
 W=$(realpath "$1"); N=${2:-$(basename "$W")}; A=/home/bos/bt_work/_archive/$N
-mkdir -p "$A"; cd "$W"
+cd "$W"
+# The archive reconstructs HEAD only. Check both repositories before writing anything.
+for d in aviron-transformers e2; do
+    [ -e "$d" ] || continue
+    [ -e "$d/.git" ] || { echo "$d: missing Git metadata" >&2; exit 1; }
+    changes=$(git -C "$d" status --porcelain --untracked-files=normal)
+    if [ -n "$changes" ]; then
+        echo "$d: HEAD archive would omit local changes. Preserve them separately." >&2
+        printf '%s\n' "$changes" >&2
+        exit 1
+    fi
+done
+mkdir -p "$A"
 
 # small files of everything but the bulky folders (weight caches, clones, reference tensors, raw benchmark data)
 rsync -a --max-size=5m --exclude=/cache --exclude=/e2 --exclude=/aviron-transformers --exclude=/jobs --exclude=/diag \
@@ -16,7 +28,7 @@ rsync -a --max-size=5m --exclude=/cache --exclude=/e2 --exclude=/aviron-transfor
 
 repo() {  # <clone dir> <name> <state file with the base commit>
     local d=$1 name=$2 base src idx tree
-    [ -d "$d/.git" ] || return 0
+    [ -e "$d/.git" ] || return 0
     base=$(head -1 "state/$3" 2>/dev/null | cut -d' ' -f1)
     [ -n "$base" ] || base=$(git -C "$d" log --grep='^base without the excluded files' --format=%H -1)
     [ -n "$base" ] || { echo "$name: no base commit found" >&2; return 1; }
