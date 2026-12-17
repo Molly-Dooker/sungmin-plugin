@@ -60,7 +60,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 - myA0에 선택한 러너와 `bwrap`이 있고 로그인 확인을 마쳤다.
 - 장치가 비어 있고(`/sys/module/bos/refcnt` 0) 다른 run의 wrapper가 없다(`pgrep -af 'lean _loop'`, host).
-- `git -C /home/bos/repo/aviron-transformers rev-parse develop`으로 기준을 확인한다. 새 run은 로컬 `develop`에서 복제한다(`--transformers-ref`로 변경 가능). 공용 checkout은 `develop`이 기본이다. 다른 브랜치라면 `git -C /home/bos/repo/aviron-transformers worktree list`로 점유 상태를 확인하고 run을 위해 임의로 전환하지 않는다. handover는 기존 기준을 유지한다. 통합 모델의 설정은 `develop`의 `docs/lean7.md`와 `examples/<패키지>/README.md`를 참고하고 clean-room에서는 완성된 포팅 경로를 제외한다.
+- `git -C /home/bos/repo/aviron-transformers rev-parse develop`으로 기준을 확인한다. 새 run은 로컬 `develop`에서 복제한다(`--transformers-ref`로 변경 가능). 공용 checkout은 `develop`이 기본이다. 다른 브랜치라면 `git -C /home/bos/repo/aviron-transformers worktree list`로 점유 상태를 확인하고 run을 위해 임의로 전환하지 않는다. handover는 기존 기준을 유지한다. 통합 모델의 설정은 `develop`의 `docs/a0-models.md`(파일이 없는 이전 checkout은 `docs/lean7.md`)와 `examples/<패키지>/README.md`를 참고하고 clean-room에서는 완성된 포팅 경로를 제외한다.
 - 디스크 여유(run 하나에 weight cache와 e2 사본으로 수십 GB), `plugstatus`가 on.
 - myA0 HF cache에 대상 모델이 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다. 목표 `regression`은 bringup 0.15.0에서 없앴다(12-10): 그 전 run을 handover할 때는 `--target`에서 `regression`을 뺀다(남기면 gate가 "no criteria for this target"으로 실패한다).
 
@@ -114,6 +114,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - 시작 전: 작업 폴더를 먼저 보관한다(같은 clone을 바꾼다).
 - `lean handover <run 폴더> … --target <기존 목표>,optimize --with-plugin aviron-model-optimize`. 러너, 예산, 커널 수(`--max-ops`)는 띄우기 전에 사용자에게 확인한다. `--max-ops`는 그 handover부터 센다(bring-up 때의 요청은 세지 않는다).
 - action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
+- 새 정책 실행과 플러그인을 갱신한 인계에서는 `run.json`의 `require_mae_pairs`를 확인한다. 참이면 기존 perf와 optimize 명령도 공용 bringup 플러그인의 `skills/model/references/action-policy.md`에 따라 입력별 MAE를 실측해서 다시 기록한다. 이전 집계값에서 입력별 수치를 추정하지 않는다. 시작 로그에서 기준 실행 dtype과 건수, 임계값 출처, 정밀도 변경 허용 여부를 대조한다.
 - 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 벤치마크는 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
 
 ## plugin을 바꿀 때
