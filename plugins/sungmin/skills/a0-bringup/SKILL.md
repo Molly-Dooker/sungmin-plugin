@@ -1,6 +1,6 @@
 ---
 name: a0-bringup
-description: BOS N1 A0 모델 브링업(aviron-skills `develop`의 lean 파이프라인) 작업 지침. 작업 시작(현재 기준 요약), lean run 시작·상태 확인·정지·이어 가기, run 전후 운영자 작업(HF 기준값, 벤치마크, 공용 코드 보고), aviron-skills 플러그인 변경, 문서 기록, 스마트 플러그(plugon·plugoff·plugstatus)로 myA0 보드 전원 확인·조작, myA0 장치 hang 수동 복구 전에 적용한다.
+description: BOS N1 A0 모델 브링업(aviron-skills `develop`의 lean 파이프라인) 작업 지침. 작업 시작(현재 기준 요약), lean run 시작·상태 확인·정지·이어 가기, run 전후 운영자 작업(HF 기준값, 벤치마크, 공용 코드 보고), aviron-skills 플러그인 변경, 문서 기록, 스마트 플러그(plugon·plugoff·plugstatus)로 myA0 보드 전원 확인·조작, myA0 장치 hang 수동 복구, SSH 불통 시 PC 전원 복구(pc_plugstatus·pc_plugoff·pc_plugon) 전에 적용한다.
 ---
 
 # A0 모델 브링업 (lean)
@@ -98,7 +98,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - **에이전트에게 전할 메모는 작업 폴더의 `OPERATOR.md`에 덧붙인다**(`NOTES.md` 끝이 아니다). wrapper가 새로 더한 부분을 다음 세션의 prompt에 붙인다. 도는 세션에는 끼어들지 않으므로 바로 전하려면 `lean resume`로 세션을 바꾼다.
 - 상태는 `lean status <run 폴더>`와 `NOTES.md`(myA0 작업 폴더)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
 - 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다.
-- 장치 hang은 wrapper가 묻지 않고 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 수동 복구는 [references/power.md](references/power.md).
+- 장치 hang은 wrapper가 묻지 않고 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 보드용 `plugoff`·`plugon`과 PC 본체용 `pc_plugoff`·`pc_plugon`은 서로 다른 플러그를 제어한다. SSH와 일반 재부팅이 모두 불가능할 때만 PC 전원 차단을 최후 수단으로 검토한다. PC 절차는 미검증이며 자동 복구에 포함하지 않는다. 전원 조작 전 [복구 절차](references/power.md)를 읽는다.
 
 ## run 밖의 장치 작업
 
@@ -155,5 +155,5 @@ commit 메시지는 영어로 `aviron-model-bringup <version>: …` 형식을 �
 | 새 종류 모델의 준비(새 action 방식, modality, 출력) | plugin skill `aviron-model-prep:prep`, 결과는 aviron-skills `packets/<모델>/` |
 | 새 device op 하나만 만들기 | plugin skill `aviron-kernel-bringup:kernel-run` |
 | 벤치마크 | 별도로 측정한 결과를 `results/<모델>/<run>/04_benchmark.md`에 기록 |
-| 보드 전원: 스마트 플러그 명령, myA0 수동 복구, sudo 설정 | [references/power.md](references/power.md) |
+| myA0 보드와 PC 전원 구분, hang·SSH 불통 복구, sudo 설정 | [references/power.md](references/power.md) |
 | Alpamayo2-Edge AlpaSim과 A0 서버의 코드 위치, 실행 환경, CPU와 장치 분담 | sungmin `aviron-skills/results/alpamayo2_edge/README.md`의 현재 재현 경로와 활성 run의 `handoff.md` |
