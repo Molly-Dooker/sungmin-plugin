@@ -65,8 +65,9 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 | Action | `--target action,perf` 명시. `--action-policy`를 주면 이 목표가 기본값이다 |
 | 텍스트도 생성하는 Action | `--target skeleton,action,perf` |
 
-- 장문·서빙 검증을 요청받으면 `long`·`serving`을 목표에 추가한다. 실행 전에 같은 명령에 `--dry-run`을 붙여 목표, `precision_search`, 커널 잔여량과 예산을 확인한다.
-- LLM·VLM의 기본 정책은 `search`다. 브링업 중 탐색은 `perf`에서 수행한다. `fixed`는 정밀도를 유지한다. 탐색 시 후보별 측정과 기각 사유 또는 미시도 근거를 확인한다.
+- 장문·서빙 검증을 요청받으면 `long`·`serving`을 목표에 추가한다. 실행 전에 같은 명령에 `--dry-run`을 붙여 목표, `precision_search`, 커널 잔여량, 남은 시간(`remaining_hours`)과 만료 여부(`expired`)를 확인한다. 예산이 만료됐다면 새 예산을 `--budget-hours`로 지정해야 재개할 수 있다.
+- LLM·VLM의 기본 정책은 `search`다. 브링업 중 탐색은 `perf`에서 수행한다. `fixed`는 정밀도를 유지한다. Fast를 채택한 경우 브링업에서도 후보별 정확도와 Default 대비 배치 1 시간 단축 근거를 확인한다.
+- 정밀도 탐색을 건너뛴 경우 공용 `skills/model/references/perf.md`에 정의된 `reason_code`와 작업 폴더 안의 비어 있지 않은 로그 경로(`evidence`)를 확인한다. 전체 탐색을 생략하면 `precision_reason`도 필요하다.
 - Action은 패킷의 정책을 따른다. 패킷이 없으면 `fixed`로 진행하고 최적화에서는 관측별 `mae_pairs`, `judge_ratio`, `chunk_speedup`을 확인한다. 이 경우 기준 파일 해시 검증은 제공되지 않는다.
 
 시작 전 확인(따로 적지 않은 것은 myA0):
@@ -124,11 +125,12 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 끝난(`DONE`) bring-up run을 같은 run 폴더와 작업 폴더에서 이어 간다. 명령과 옵션의 원본은 plugin skill `aviron-model-optimize:optimize-run`이다.
 
-- 시작 전: 작업 폴더를 먼저 보관한다(같은 clone을 바꾼다).
+- 시작 전에 `DONE` 상태와 해당 세션의 `gate/<n>.log` 통과 기록, `gate/<n>.result.json`의 모델 ID와 목표를 확인한다. 중단된 작업은 `lean resume`으로 잇는다. 같은 clone을 변경하므로 먼저 작업 폴더를 보관한다.
 - `lean optimize <run 폴더> --runner <러너> --budget-hours <h>`는 기존 목표에 optimize를 추가하고 최적화 플러그인을 불러온다. SEL 전용처럼 별도 지침이 있으면 `--with-plugin <폴더>`를 지정한다. LLM·VLM은 정책을 상속하며 변경할 때만 `--precision-policy search|fixed`를 지정한다. 이전 Default와 Fast가 있으면 둘 다 재측정한다.
 - 이미 시작한 작업은 `lean resume <run 폴더> --runner <러너>`로 잇는다. 새 예산은 `--budget-hours`를 명시할 때만 시작한다. 커널 옵션을 생략하면 잔여량과 시간을 유지한다. 양수 `--max-ops`는 그 시점부터 새로 센다. `--max-ops 0` 또는 `--kernel-hours 0`은 자동 커널 작업을 끈다.
 - action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
-- 새 정책 실행과 플러그인을 갱신한 인계에서는 `run.json`의 `require_mae_pairs`를 확인한다. 참이면 기존 perf와 optimize 명령도 공용 bringup 플러그인의 `skills/model/references/action-policy.md`에 따라 입력별 MAE를 실측해서 다시 기록한다. 이전 집계값에서 입력별 수치를 추정하지 않는다. 시작 로그에서 기준 실행 dtype과 건수, 임계값 출처, 정밀도 변경 허용 여부를 대조한다.
+- 이전 측정 명령을 이어 쓸 때는 공용 `skills/model/references/perf.md`의 Gate evidence를 확인한다. 기록과 재실행 모두 원본 시간과 반올림 전 속도비가 필요하다. `run.json`의 `precision_history`에서 이전 Default를 확인하고 최적화의 `base_precision`과 대조한다. perf와 optimize는 같은 최종 Default를 측정한다.
+- Action은 패킷 유무에 관계없이 새 검증 규칙이 적용된 perf와 optimize에서 `chunk_ms` 시간 쌍과 입력별 `mae_pairs`를 기록한다. 정밀도 판정을 생략한 perf도 포함한다. 호스트의 `action_start.json`에 저장된 최초 Start MAE는 유지하고 재측정 변동은 별도로 기록한다. 기존 run의 입력별 값은 원본 로그에서 복원하고 집계값으로 추정하지 않는다. 자세한 형식은 공용 `skills/model/references/action-policy.md`를 따른다.
 - 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 벤치마크는 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
 
 ## plugin을 바꿀 때
