@@ -110,8 +110,8 @@ ssh myA0 'uptime -s; lspci -nn -s 01:00.0; ls -l /dev/bos/0; lsmod | grep -w bos
 
 wrapper가 복구했으면 할 일이 없다. 수동으로 복구했으면:
 
-- 작업 폴더의 `state/HANG`을 `state/recoveries/`로 옮긴다. 남아 있으면 다음 `lean handover`가 전원을 한 번 더 끊는다.
-- run이 `STOPPED`면 `lean handover <run 폴더> --runner <러너> [--budget-hours <h>]`로 같은 run을 잇는다.
+- 작업 폴더의 `state/HANG`을 `state/recoveries/`로 옮긴다. 남아 있으면 다음 `lean resume`가 전원을 한 번 더 끊는다.
+- run이 `STOPPED`면 `lean resume <run 폴더> --runner <러너> [--budget-hours <h>]`로 같은 run을 잇는다.
 
 같은 명령에서 hang이 되풀이돼도 복구와 재개를 계속한다. 몇 번째인지와 hang한 명령을 보고에 적는다.
 

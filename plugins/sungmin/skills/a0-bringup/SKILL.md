@@ -22,7 +22,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`, 에이전트의 `NOTES.md`, `REPORT.md`, `result.json`) |
 | 실행 환경 | myA0 `/home/bos/repo` (`tt-metal-e2`, `aviron-transformers`, `python_env`, `vllm-aviron-plugin`). run은 읽기만 한다 |
-| 참고 저장소 | myA0 `/home/bos/repo`의 upstream `tt-metal`(`main`만 받음)과 `tt-isa-documentation`(12-10부터). clean-room이 아닌 run의 자료다. wrapper(`lean start`, `lean handover`, `kb start`)가 run을 시작할 때 이 둘과 `tt-metal-e2`를 fetch한다 |
+| 참고 저장소 | myA0 `/home/bos/repo`의 upstream `tt-metal`(`main`만 받음)과 `tt-isa-documentation`(12-10부터). clean-room이 아닌 run의 자료다. wrapper(`lean bringup`, `lean optimize`, `lean resume`, `kb start`)가 run을 시작할 때 이 둘과 `tt-metal-e2`를 fetch한다 |
 | 보관본 | 끝난 run의 최종 코드, 기준 commit 대비 diff, 노트·보고서·log. myA0 `/home/bos/bt_work/_archive/<작업 폴더 이름>/`과 host `~/lean_runs/_archive/` 두 벌 |
 | 커널 모음 | aviron-transformers `kernels/`(12-07부터): 지난 run이 만든 새 device op(`ops/`)과 기존 커널 변경(`patches/`), 적용 도구 `apply.py`. tt-metal-e2에는 올리지 않고 여기에 둔다. run의 에이전트는 새 op이나 커널 요청 전에 여기를 먼저 보고 자기 e2 사본에 적용한다(clean-room run도 읽을 수 있다) |
 | 문서 | sungmin `aviron-skills/AGENTS.md`가 배치 기준이다. `results/<모델>/README.md`에서 현재 run과 재현 방법을 찾는다. 모델별 조사는 해당 모델의 `research/`, 공통 조사는 `aviron-skills/research/`에 둔다. `_legacy/`는 보존 전용이다. |
@@ -46,25 +46,38 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 
 ## run 시작
 
-사용자가 따로 말하지 않으면 아래 값으로 띄운다. 모델 id, 러너, max batch, 예산은 묻는다.
+모델 ID, 러너, max batch, 예산 중 정해지지 않은 값을 확인한다. 사용자가 지정한 목표와 clean-room 범위를 우선한다. 아래는 VLM의 clean-room 예시다.
 
 ```bash
-plugins/aviron-model-bringup/bin/lean start --hf-model <id> --runner claude --model opus --effort high \
+plugins/aviron-model-bringup/bin/lean bringup --hf-model <id> --runner claude --model opus --effort high \
   --max-batch 4 --budget-hours 14 --clean-room --exclude '<끝난 포팅의 경로 regex>' \
-  --target skeleton,vision,batch,perf,long,serving     # 텍스트 모델은 vision을 뺀다
+  --target skeleton,batch,vision,perf
 ```
 
 Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner codex`로 바꾼다. 기본 모델은 `gpt-6.3-astra`이고 모델 브링업은 low, 커널 브링업과 최적화는 medium이다. 변경할 때만 `--model`, `--effort`를 지정한다. Prep은 현재 대화에서 직접 진행한다.
+
+사용자가 목표를 지정하지 않았으면 모델의 입출력을 확인해 에이전트가 다음 인자를 구성한다. CLI는 HF 이름만으로 VLM을 감지하지 않는다.
+
+| 모델 | bringup 목표 |
+|---|---|
+| LLM | 기본값 `skeleton,batch,perf` |
+| VLM | `--target skeleton,batch,vision,perf` 명시 |
+| Action | `--target action,perf` 명시. `--action-policy`를 주면 이 목표가 기본값이다 |
+| 텍스트도 생성하는 Action | `--target skeleton,action,perf` |
+
+- 장문·서빙 검증을 요청받으면 `long`·`serving`을 목표에 추가한다. 실행 전에 같은 명령에 `--dry-run`을 붙여 목표, `precision_search`, 커널 잔여량과 예산을 확인한다.
+- LLM·VLM의 기본 정책은 `search`다. 브링업 중 탐색은 `perf`에서 수행한다. `fixed`는 정밀도를 유지한다. 탐색 시 후보별 측정과 기각 사유 또는 미시도 근거를 확인한다.
+- Action은 패킷의 정책을 따른다. 패킷이 없으면 `fixed`로 진행하고 최적화에서는 관측별 `mae_pairs`, `judge_ratio`, `chunk_speedup`을 확인한다. 이 경우 기준 파일 해시 검증은 제공되지 않는다.
 
 시작 전 확인(따로 적지 않은 것은 myA0):
 
 - myA0에 선택한 러너와 `bwrap`이 있고 로그인 확인을 마쳤다.
 - 장치가 비어 있고(`/sys/module/bos/refcnt` 0) 다른 run의 wrapper가 없다(`pgrep -af 'lean _loop'`, host).
-- `git -C /home/bos/repo/aviron-transformers rev-parse develop`으로 기준을 확인한다. 새 run은 로컬 `develop`에서 복제한다(`--transformers-ref`로 변경 가능). 공용 checkout은 `develop`이 기본이다. 다른 브랜치라면 `git -C /home/bos/repo/aviron-transformers worktree list`로 점유 상태를 확인하고 run을 위해 임의로 전환하지 않는다. handover는 기존 기준을 유지한다. 통합 모델의 설정은 `develop`의 `docs/a0-models.md`(파일이 없는 이전 checkout은 `docs/lean7.md`)와 `examples/<패키지>/README.md`를 참고하고 clean-room에서는 완성된 포팅 경로를 제외한다.
+- `git -C /home/bos/repo/aviron-transformers rev-parse develop`으로 기준을 확인한다. 새 run은 로컬 `develop`에서 복제한다(`--transformers-ref`로 변경 가능). 공용 checkout은 `develop`이 기본이다. 다른 브랜치라면 `git -C /home/bos/repo/aviron-transformers worktree list`로 점유 상태를 확인하고 run을 위해 임의로 전환하지 않는다. 재개와 최적화는 기존 기준을 유지한다. 통합 모델의 설정은 `develop`의 `docs/a0-models.md`(파일이 없는 이전 checkout은 `docs/lean7.md`)와 `examples/<패키지>/README.md`를 참고하고 clean-room에서는 완성된 포팅 경로를 제외한다. Qwen3.5는 `examples/qwen35_9b/README.md`와 내부 모듈 `src/tt_transformers/models/qwen35_9b_lean/`을 구분한다.
 - 디스크 여유(run 하나에 weight cache와 e2 사본으로 수십 GB), `plugstatus`가 on.
-- myA0 HF cache에 대상 모델이 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다. 목표 `regression`은 bringup 0.15.0에서 없앴다(12-10): 그 전 run을 handover할 때는 `--target`에서 `regression`을 뺀다(남기면 gate가 "no criteria for this target"으로 실패한다).
+- myA0 HF cache에 대상 모델이 있다. run은 offline(`HF_HUB_OFFLINE=1`)으로 돈다. 목표 `regression`은 bringup 0.15.0에서 없앴다(12-10): 그 전 run을 재개할 때는 `--target`에서 `regression`을 뺀다(남기면 gate가 "no criteria for this target"으로 실패한다).
 
-- **action 모델의 판정 기준**. 시작 전에 packet의 README와 MODEL.md를 확인한다. 준비한 `action_policy.json`이 있으면 해당 모델의 시작 명령에 `--action-policy <packet>/action_policy.json`을 포함한다. 모델 ID, 기준 파일과 정밀도, 허용 오차의 근거, 최적화 중 형식 변경 허용 여부를 대조한다. 정책이 없는 기존 모델은 기존 절차를 유지한다. 예외는 사용자가 승인한 값과 사유만 전달한다. 형식과 적용 규칙은 bringup plugin의 `skills/model/references/action-policy.md`를 따른다.
+- **action 모델의 판정 기준**. 시작 전에 packet의 README와 MODEL.md를 확인한다. 준비한 `action_policy.json`이 있으면 해당 모델의 시작 명령에 `--action-policy <packet>/action_policy.json`을 포함한다. 모델 ID, 기준 파일과 정밀도, 허용 오차의 근거, 최적화 중 형식 변경 허용 여부를 대조한다. 예외는 사용자가 승인한 값과 사유만 전달한다. 형식과 적용 규칙은 bringup plugin의 `skills/model/references/action-policy.md`를 따른다.
 
 시작 직후:
 
@@ -72,16 +85,16 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개)). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
 - **action 정책을 전달한 run**은 기준 파일 배치 후 작업 폴더에서 `python3 plugin/scripts/action_policy.py`로 파일 수와 해시를 확인한다. 출력과 host `run.json`의 `action_policy`를 대조한다. 불일치하면 원본과 배치 경로를 먼저 확인하고, 실행 중인 정책이나 기준값을 임의로 바꾸지 않는다.
 - **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
-- 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 작업 폴더의 `OPERATOR.md`에 그 문서를 가리키는 메모를 쓰고 `lean handover`로 이어 간다.
+- 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 작업 폴더의 `OPERATOR.md`에 그 문서를 가리키는 메모를 쓰고 `lean resume`로 이어 간다.
 
-새 op: 에이전트가 run 첫머리에 "새 메커니즘이고 맞는 op이 없다"고 판정하면 명세를 쓰고 세션을 끝낸다. wrapper가 kernel bring-up run을 띄워(`--kernel-hours`, 기본 6) op을 run 전용 e2에 합치고 에이전트를 재개한다. wrapper는 커널 run 전에 요청의 기준 계산을 CPU에서 돌려 보고, 안 돌면 오류를 에이전트에게 돌려준다. 커널 run이 `BLOCKED`로 끝나면 run은 그 사유로 `STOPPED` 한다: op이 완성돼 있을 수 있으니 사유를 사용자에게 보고하고, 풀리면 `lean handover … --e2-add`로 이어 간다. 이미 있는 op을 주려면 `--e2-add '<git 위치>#<branch>'`를 쓴다. 공용 e2는 건드리지 않는다.
+새 op: 에이전트가 run 첫머리에 "새 메커니즘이고 맞는 op이 없다"고 판정하면 명세를 쓰고 세션을 끝낸다. wrapper가 kernel bring-up run을 띄워(`--kernel-hours`, 기본 6) op을 run 전용 e2에 합치고 에이전트를 재개한다. wrapper는 커널 run 전에 요청의 기준 계산을 CPU에서 돌려 보고, 안 돌면 오류를 에이전트에게 돌려준다. 커널 run이 `BLOCKED`로 끝나면 run은 그 사유로 `STOPPED` 한다: op이 완성돼 있을 수 있으니 사유를 사용자에게 보고하고, 풀리면 `lean resume … --e2-add`로 이어 간다. 이미 있는 op을 주려면 `--e2-add '<git 위치>#<branch>'`를 쓴다. 공용 e2는 건드리지 않는다.
 
 ## run이 도는 동안
 
 - **e2의 기준 commit은 checkout이다.** wrapper의 fetch는 `origin/develop` 같은 다른 branch의 기록만 받아 오고 checkout을 옮기지 않는다. 기준은 누가 `git pull`을 할 때만 올라간다. 올릴 때는 e2 build, `matmul_table.json`, `hw_constants.json`, `kernels/`의 op과 patch 적용을 새 commit에서 다시 확인한다(모두 지금 기준에서 잰 것이다). run의 에이전트는 기준보다 앞선 `origin/develop`을 다른 branch와 같은 자료로 읽는다.
 - **실행 환경과 gate를 바꾸지 않는다.** myA0 `/home/bos/repo` 아래 checkout(특히 `aviron-transformers`), host clone의 `criteria.json`·`scripts/check_goal.py`를 run 중에 바꾸면 gate가 "환경이 바뀌었다"로 실패한다(11-30 실제로 겪음). wrapper는 gate와 kernel run을 clone에서 돌리므로 run 중에는 clone의 plugin도 고치지 않는다. 설치본은 바꿔도 된다.
 - **장치 명령이 도는 중에는 러너를 죽이지 않는다.** 멈출 때는 `lean stop <run 폴더>`를 쓴다. 이미 도는 장치 명령은 끝까지 간다. run을 결과와 함께 끝낼 때는 `lean stop --finish`를 쓴다: 마감 세션 하나와 gate 한 번 뒤에 멈추고, 마지막 상태를 손으로 다시 돌려 확인하지 않아도 된다.
-- **에이전트에게 전할 메모는 작업 폴더의 `OPERATOR.md`에 덧붙인다**(`NOTES.md` 끝이 아니다). wrapper가 새로 더한 부분을 다음 세션의 prompt에 붙인다. 도는 세션에는 끼어들지 않으므로 바로 전하려면 `lean handover`로 세션을 바꾼다.
+- **에이전트에게 전할 메모는 작업 폴더의 `OPERATOR.md`에 덧붙인다**(`NOTES.md` 끝이 아니다). wrapper가 새로 더한 부분을 다음 세션의 prompt에 붙인다. 도는 세션에는 끼어들지 않으므로 바로 전하려면 `lean resume`로 세션을 바꾼다.
 - 상태는 `lean status <run 폴더>`와 `NOTES.md`(myA0 작업 폴더)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
 - 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다.
 - 장치 hang은 wrapper가 묻지 않고 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 수동 복구는 [references/power.md](references/power.md).
@@ -112,7 +125,8 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 끝난(`DONE`) bring-up run을 같은 run 폴더와 작업 폴더에서 이어 간다. 명령과 옵션의 원본은 plugin skill `aviron-model-optimize:optimize-run`이다.
 
 - 시작 전: 작업 폴더를 먼저 보관한다(같은 clone을 바꾼다).
-- `lean handover <run 폴더> … --target <기존 목표>,optimize --with-plugin aviron-model-optimize`. 러너, 예산, 커널 수(`--max-ops`)는 띄우기 전에 사용자에게 확인한다. `--max-ops`는 그 handover부터 센다(bring-up 때의 요청은 세지 않는다).
+- `lean optimize <run 폴더> --runner <러너> --budget-hours <h>`는 기존 목표에 optimize를 추가하고 최적화 플러그인을 불러온다. SEL 전용처럼 별도 지침이 있으면 `--with-plugin <폴더>`를 지정한다. LLM·VLM은 정책을 상속하며 변경할 때만 `--precision-policy search|fixed`를 지정한다. 이전 Default와 Fast가 있으면 둘 다 재측정한다.
+- 이미 시작한 작업은 `lean resume <run 폴더> --runner <러너>`로 잇는다. 새 예산은 `--budget-hours`를 명시할 때만 시작한다. 커널 옵션을 생략하면 잔여량과 시간을 유지한다. 양수 `--max-ops`는 그 시점부터 새로 센다. `--max-ops 0` 또는 `--kernel-hours 0`은 자동 커널 작업을 끈다.
 - action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
 - 새 정책 실행과 플러그인을 갱신한 인계에서는 `run.json`의 `require_mae_pairs`를 확인한다. 참이면 기존 perf와 optimize 명령도 공용 bringup 플러그인의 `skills/model/references/action-policy.md`에 따라 입력별 MAE를 실측해서 다시 기록한다. 이전 집계값에서 입력별 수치를 추정하지 않는다. 시작 로그에서 기준 실행 dtype과 건수, 임계값 출처, 정밀도 변경 허용 여부를 대조한다.
 - 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 벤치마크는 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
