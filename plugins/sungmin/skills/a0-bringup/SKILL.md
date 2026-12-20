@@ -64,6 +64,9 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 | VLM | `--target skeleton,batch,vision,perf` 명시 |
 | Action | `--target action,perf` 명시. `--action-policy`를 주면 이 목표가 기본값이다 |
 | 텍스트도 생성하는 Action | `--target skeleton,action,perf` |
+| 이미지 한 장당 클래스 logits 벡터 하나 | `--cv-policy <packet>/cv_policy.json --max-batch <패킷 배치>`로 `cv,perf` 선택 |
+
+이미지 분류는 [분류 실행과 최적화](references/classification.md)를 읽는다. 모델 출력으로 평가 경로를 정하고, 실행 그래프의 각 구간에 필요한 최적화 방법을 고른다. VLM·VLA 안에 합성곱이 있어도 기존 토큰·행동 평가를 유지한다. 검출·분할·시간축 출력에는 전용 평가기가 필요하다.
 
 - 장문·서빙 검증을 요청받으면 `long`·`serving`을 목표에 추가한다. 실행 전에 같은 명령에 `--dry-run`을 붙여 목표, `precision_search`, 커널 잔여량, 남은 시간(`remaining_hours`)과 만료 여부(`expired`)를 확인한다. 예산이 만료됐다면 새 예산을 `--budget-hours`로 지정해야 재개할 수 있다.
 - LLM·VLM의 기본 정책은 `search`다. 브링업 중 탐색은 `perf`에서 수행한다. `fixed`는 정밀도를 유지한다. Fast를 채택한 경우 브링업에서도 후보별 정확도와 Default 대비 배치 1 시간 단축 근거를 확인한다.
@@ -82,7 +85,8 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 시작 직후:
 
-- **packet이 있는 모델**(aviron-skills clone의 `packets/<모델>/`: AutoMoT, Alpamayo2-Edge, DiffusionDrive V2 SEL 등)은 그 `MODEL.md`를 작업 폴더 `refs/operator/MODEL.md`로 복사한다. 그 모델만의 구조·mask·perf 단위가 여기에만 있다(12-10에 plugin 지침에서 옮김). 기준값 만드는 법과 목표 조합은 packet의 `README.md`에 있다. 새 모델의 준비물도 plugin 지침이 아니라 packet에 둔다.
+- 이미지 분류는 wrapper가 패킷의 MODEL.md와 고정 참조를 자동으로 배치한다. 아래 토큰 기준값 생성과 수동 복사는 건너뛴다.
+- **그 외 packet이 있는 모델**(aviron-skills clone의 `packets/<모델>/`: AutoMoT, Alpamayo2-Edge, DiffusionDrive V2 SEL 등)은 그 `MODEL.md`를 작업 폴더 `refs/operator/MODEL.md`로 복사한다. 그 모델만의 구조·mask·perf 단위가 여기에만 있다(12-10에 plugin 지침에서 옮김). 기준값 만드는 법과 목표 조합은 packet의 `README.md`에 있다. 새 모델의 준비물도 plugin 지침이 아니라 packet에 둔다.
 - 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개)). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
 - **action 정책을 전달한 run**은 기준 파일 배치 후 작업 폴더에서 `python3 plugin/scripts/action_policy.py`로 파일 수와 해시를 확인한다. 출력과 host `run.json`의 `action_policy`를 대조한다. 불일치하면 원본과 배치 경로를 먼저 확인하고, 실행 중인 정책이나 기준값을 임의로 바꾸지 않는다.
 - **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
@@ -113,7 +117,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 ## run이 끝나면
 
 1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(myA0 작업 폴더)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
-2. **벤치마크는 운영자가 따로 잰다**. MMLU, 이미지 모델은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
+2. **벤치마크는 운영자가 따로 잰다**. MMLU, VLM은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
 3. run이 고친 공용 코드(`SHARED_CHANGES.md`, aviron-transformers의 `modules/` 등)는 `develop`과 대조해 사용자에게 보고한다. `develop`에는 사용자를 거쳐 올린다.
 4. **run이 만든 새 op과 커널 변경은 `kernels/`에 넣을지 사용자에게 보고한다.** 넣을 때는 `kernels/README.md` "Adding one"대로 한다: op은 파일 그대로와 `register.patch`, 기존 커널 변경은 commit별 patch, 각 폴더에 README(무엇을, 어느 모델에서, 측정값). base 사본에 모두 적용해 build하고 단위 시험을 장치에서 돌린 뒤(`pytest --noconftest -p pytest_a0_device`) `develop`에 올리고, myA0에서 해당 브랜치의 worktree를 확인해 갱신한다. 한 모델의 운영 선택(draft check, LM head 축소 등)은 넣지 않는다.
 5. run에서 본 문제는 해당 run의 `05_improvements.md`에 기록한다. 번호는 `results/README.md`를 확인한다. 모델 README에는 현재 설정과 커밋, 측정 범위와 최종 수치, 재현 경로와 남은 일을 갱신한다. 흐름별 기록, 개선 후보, 공유용 요약, 부속 자료는 sungmin `aviron-skills/AGENTS.md`의 “결과 폴더” 규칙을 따른다.
@@ -144,7 +148,13 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
 - 이전 측정 명령을 이어 쓸 때는 공용 `skills/model/references/perf.md`의 Gate evidence를 확인한다. 기록과 재실행 모두 원본 시간과 반올림 전 속도비가 필요하다. `run.json`의 `precision_history`에서 이전 Default를 확인하고 최적화의 `base_precision`과 대조한다. perf와 optimize는 같은 최종 Default를 측정한다.
 - Action은 패킷 유무에 관계없이 새 검증 규칙이 적용된 perf와 optimize에서 `chunk_ms` 시간 쌍과 입력별 `mae_pairs`를 기록한다. 정밀도 판정을 생략한 perf도 포함한다. 호스트의 `action_start.json`에 저장된 최초 Start MAE는 유지하고 재측정 변동은 별도로 기록한다. 기존 run의 입력별 값은 원본 로그에서 복원하고 집계값으로 추정하지 않는다. 자세한 형식은 공용 `skills/model/references/action-policy.md`를 따른다.
-- 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 벤치마크는 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
+- 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 별도 벤치마크를 요청받은 경우에만 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
+
+### 최적화 종료 검토 (모든 모델)
+
+- 첫 프로파일에서 주요 구간별로 그래프 변환, 기존 연산과 커널 수정, 신규 커널 후보를 함께 비교한다. 실측 대조군과 변환·대기 비용을 기록한다. 하한을 모르면 0으로 채우지 않는다. 요청 조건은 optimize의 Kernel work를 따른다. 요청 한도는 목표 건수가 아니다.
+- `lean status`와 해당 세션의 `gate/<n>.performance.txt`를 확인한다. Gate와 정확도·안전 리뷰 결과를 성능 의견과 따로 보고한다. `PERF SUPPORTED`는 검토한 주장의 근거가 충분하다는 뜻이다. `PERF OPEN`은 남은 후보와 가장 저렴한 확인 실험, `PERF INCONCLUSIVE`는 부족한 측정과 재검증 조건을 기록한다. `PERF UNAVAILABLE`은 해당 세션에서 유효한 의견이 없다는 뜻이다. 이전 세션 의견을 승계하지 않는다.
+- 성능 의견은 자동 재실행을 일으키지 않는다. DONE과 OPEN이 함께 나오면 남은 가설과 안전 제약을 인계한다. 새 차수는 승인된 실행 범위와 예산 안에서 시작한다. 기존 경로를 바꾸면 이전 기각 근거가 여전히 유효한지 재검토한다.
 
 ## plugin을 바꿀 때
 

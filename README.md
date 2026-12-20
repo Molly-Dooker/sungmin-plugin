@@ -18,7 +18,7 @@ sungmin-plugin/
 
 | skill | 내용 |
 |---|---|
-| `a0-bringup` | A0 브링업 입구(aviron-skills `develop`의 lean 파이프라인: 구성, 장비, run 시작 값, run 전후 운영자 작업, plugin 변경 기준, 기록). `references/power.md` myA0 보드 전원 복구와 SSH 불통 시 PC 전원 복구(최후 수단). `scripts/archive_ws.sh` 끝난 run의 작업 폴더 보관 |
+| `a0-bringup` | A0 브링업 입구(aviron-skills `develop`의 lean 파이프라인: 구성, 장비, run 시작 값, run 전후 운영자 작업, plugin 변경 기준, 기록). [이미지 분류](plugins/sungmin/skills/a0-bringup/references/classification.md)와 공통 성능 리뷰. `references/power.md` myA0 보드 전원 복구와 SSH 불통 시 PC 전원 복구(최후 수단). `scripts/archive_ws.sh` 끝난 run의 작업 폴더 보관 |
 | `pi-subagent` | Pi(`pi` CLI)로 BOS LiteLLM의 Gemini에 분석·구현·검증 위임(`--tools` 도구 제한, `-p`·`--mode json`). 예시 요청은 “Pi Neon으로 현재 diff를 리뷰해줘.” |
 | `opencode-subagent` | OpenCode로 BOS LiteLLM의 Gemini에 분석·구현·검증 위임. 예시 요청은 “OpenCode Carbon으로 현재 diff를 리뷰해줘.” |
 
