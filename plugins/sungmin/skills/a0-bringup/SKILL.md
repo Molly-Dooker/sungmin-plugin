@@ -121,6 +121,19 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 7. **작업 폴더를 보관한다.** 보관 도구는 일반 clone과 연결된 Git 작업 트리의 HEAD까지 보관한다. 미커밋 변경이나 추적되지 않은 파일이 있으면 중단한다. 이때 변경은 별도 패치(`git diff --binary HEAD`)로, 필요한 미추적 파일은 따로 복사해 복원 여부를 확인한다. 보관을 위해 원본 변경을 버리지 않는다. `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
 8. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
 
+## 장문 prefill과 배치 회귀 확인
+
+- 토큰 모델 최적화 전에 run.json의 `target`, `max_batch`, `prefill_evidence`와 작업 폴더에 복사된 plugin을 확인한다. 새 검사 적용 여부는 시작 시 기록으로 판별한다. 이전 결과를 새 기준으로 재생하면 별도 검산으로 표시한다.
+- `long`이 포함된 새 최적화에서는 8,192·16,384토큰 각각 B1과 최대 배치의 TTFT를 기록한다. 전후 입력, 정밀도, KV, trace 설정을 맞추고 따로 예열한 뒤 교대로 각 3회 이상 잰다. 모든 요청의 첫 토큰이 준비된 시점을 사용한다. `long_ttft_ms`의 각 조건별 중앙값 비율과 HF 장문 정확도를 함께 확인한다. 가장 큰 prefill 구간 길이의 직전·경계·직후의 첫 토큰과 logits도 비교한다.
+- `batch`가 있고 최대 배치가 2 이상이면 같은 프롬프트와 슬롯에서 최대 용량 단독·동시 실행의 전체 greedy 토큰열을 비교한다. 최대 용량 자체를 1로 바꿨을 때의 차이는 별도로 보고한다. `batch_outputs`와 `long_ttft_ms` 형식과 적용 조건은 aviron-model-optimize의 optimize skill과 aviron-model-bringup의 `scripts/measurement.py`에서 확인한다.
+- 배치 묶음 변경 뒤 정확도가 달라지면 동일 표본에서 prefill만 한 행씩 실행하고 기존 묶음도 재현한다. 최대 입력 길이가 분할 경계를 넘었는지와 최초 차이 위치를 기록한다. 모델별 수치와 검산 예는 sungmin의 `aviron-skills/results/llama32_3b_w8a8/01_20261218/experiments/longprefill/`에 있다.
+
+## 실험용 e2 의존성 보관
+
+- 모델 코드와 e2의 기준·실험 커밋, 커널 바인딩, 실제 측정 환경을 구분한다. 기본 e2에 해당 연산이 없으면 실험 수치를 기본 환경의 성능으로 인용하지 않는다.
+- 작업 폴더를 유지하며 캐시만 정리할 때도 사용자 승인 범위를 지킨다. 로컬 전용 커밋은 원본 외에 증분 Git 번들로 보관할 수 있다. 기준 커밋을 남기고 `git bundle verify`와 복사본 체크섬을 확인한다. 미커밋 변경과 미추적 소스는 별도로 보관한다.
+- 장치 작업과 빌드가 없을 때 전용 경로의 재생성 가능한 파일만 정리한다. 실행 라이브러리와 소스, HF 가중치, 원본 로그를 보존한다. JIT 캐시를 정리했다면 다시 예열하고 첫 호출 비용을 분리한다.
+
 ## 최적화 run
 
 끝난(`DONE`) bring-up run을 같은 run 폴더와 작업 폴더에서 이어 간다. 명령과 옵션의 원본은 plugin skill `aviron-model-optimize:optimize-run`이다.
