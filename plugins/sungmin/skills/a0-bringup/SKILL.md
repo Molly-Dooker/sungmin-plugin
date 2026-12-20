@@ -143,7 +143,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 끝난(`DONE`) bring-up run을 같은 run 폴더와 작업 폴더에서 이어 간다. 명령과 옵션의 원본은 plugin skill `aviron-model-optimize:optimize-run`이다.
 
 - 시작 전에 `DONE` 상태와 해당 세션의 `gate/<n>.log` 통과 기록, `gate/<n>.result.json`의 모델 ID와 목표를 확인한다. 중단된 작업은 `lean resume`으로 잇는다. 같은 clone을 변경하므로 먼저 작업 폴더를 보관한다.
-- `lean optimize <run 폴더> --runner <러너> --budget-hours <h>`는 기존 목표에 optimize를 추가하고 최적화 플러그인을 불러온다. SEL 전용처럼 별도 지침이 있으면 `--with-plugin <폴더>`를 지정한다. LLM·VLM은 정책을 상속하며 변경할 때만 `--precision-policy search|fixed`를 지정한다. 이전 Default와 Fast가 있으면 둘 다 재측정한다.
+- `lean optimize <run 폴더> --runner <러너> --budget-hours <h>`는 기존 목표에 optimize를 추가하고 최적화 플러그인을 불러온다. 모델별 최적화 제약과 근거는 패킷 `MODEL.md`의 `Optimization` 절에 둔다. 공통 최적화 플러그인을 사용하고 인계 전에 작업 폴더의 `refs/operator/MODEL.md`에 반영됐는지 확인한다. LLM·VLM은 정책을 상속하며 변경할 때만 `--precision-policy search|fixed`를 지정한다. 이전 Default와 Fast가 있으면 둘 다 재측정한다.
 - 이미 시작한 작업은 `lean resume <run 폴더> --runner <러너>`로 잇는다. 새 예산은 `--budget-hours`를 명시할 때만 시작한다. 커널 옵션을 생략하면 잔여량과 시간을 유지한다. 양수 `--max-ops`는 그 시점부터 새로 센다. `--max-ops 0` 또는 `--kernel-hours 0`은 자동 커널 작업을 끈다.
 - action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
 - 이전 측정 명령을 이어 쓸 때는 공용 `skills/model/references/perf.md`의 Gate evidence를 확인한다. 기록과 재실행 모두 원본 시간과 반올림 전 속도비가 필요하다. `run.json`의 `precision_history`에서 이전 Default를 확인하고 최적화의 `base_precision`과 대조한다. perf와 optimize는 같은 최종 Default를 측정한다.
