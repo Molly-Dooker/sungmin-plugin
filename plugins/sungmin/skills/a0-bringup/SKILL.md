@@ -64,7 +64,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 | VLM | `--target skeleton,batch,vision,perf` 명시 |
 | Action | `--target action,perf` 명시. `--action-policy`를 주면 이 목표가 기본값이다 |
 | 텍스트도 생성하는 Action | `--target skeleton,action,perf` |
-| 이미지 한 장당 클래스 logits 벡터 하나 | `--cv-policy <packet>/cv_policy.json --max-batch <패킷 배치>`로 `cv,perf` 선택 |
+| 이미지 한 장당 클래스 logits 벡터 하나 | `--classify-policy <packet>/classify_policy.json --max-batch <패킷 배치>`로 `classify,perf` 선택(model-bringup 0.34.0에서 `cv`를 `classify`로 바꿈) |
 
 이미지 분류는 [분류 실행과 최적화](references/classification.md)를 읽는다. 모델 출력으로 평가 경로를 정하고, 실행 그래프의 각 구간에 필요한 최적화 방법을 고른다. VLM·VLA 안에 합성곱이 있어도 기존 토큰·행동 평가를 유지한다. 검출·분할·시간축 출력에는 전용 평가기가 필요하다.
 
@@ -159,16 +159,11 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 ### 최적화 종료 검토 (모든 모델)
 
-- 첫 프로파일에서 주요 구간별로 그래프 변환, 기존 연산과 커널 수정, 신규 커널 후보를 함께 비교한다. 실측 대조군과 변환·대기 비용을 기록한다. 하한을 모르면 0으로 채우지 않는다. 요청 조건은 optimize의 Kernel work를 따른다. 요청 한도는 목표 건수가 아니다.
-- `lean status`와 해당 세션의 `gate/<n>.performance.txt`에서 Gate와 정확도·안전 리뷰, 성능 근거, 탐색 종료 근거를 구분해 보고한다. `PERF SUPPORTED`는 명시된 측정 주장을 뒷받침하며 `PERF CONTRADICTED`는 근거와 주장이 충돌한다는 뜻이다.
-- `SEARCH CLOSED`는 이번 경로에서 주요 비용을 검토한 근거가 있다는 뜻이다. `SEARCH OPEN`이면 회수 가능한 시간이 가장 큰 후보와 원인을 가를 가장 저렴한 대조를 비교하고, 선택 이유와 채택·기각 조건을 인계한다. `PERF SUPPORTED`와 동시에 나올 수 있다. 최종 정밀도·배치 크기·메모리 배치가 바뀌면 이전 기각 근거가 유효한지 확인한다. hang 설정은 반복하지 않는다.
-- 같은 모델·e2 Git 트리에서 시작한 후속 비교가 두 번 이상 이어지면 실행기가 리뷰어에게 알린다. 실행 설정과 실제 결과를 먼저 대조한다. 반복 기각 시 그래프 변경과 기존 커널 진단을 다시 평가하고 다음 설정이 어떤 원인을 구분할지 확인한다. 코드가 같아도 런타임 설정은 다를 수 있다.
-- 기존 커널의 읽기·연산·쓰기 비용을 분리할 때는 작업용 e2에서 스위치와 형상별 시험을 갖춘 진단을 쓸 수 있다. 새 op은 기존 요청 절차와 순절감·참조 검증 조건을 유지한다. 요청이 0건일 때는 주요 병목별로 재사용, 실측 상한, 제약 또는 다음 진단 근거를 확인한다.
-- 각 의견에서 INCONCLUSIVE는 판단에 부족한 측정, UNAVAILABLE은 해당 의견이 없음을 뜻한다. 예전 단일 PERF 기록에서 종료 여부를 추정하지 않는다. 두 의견은 Gate 판정을 변경하지 않는다.
-- 최적화 Gate 통과 후 정확성 지적이 없으면 실행기가 SEARCH OPEN과 INCONCLUSIVE의 구체적인 실험을 같은 실행에서 이어 간다. 기존 기준과 시간·커널 잔여량을 유지한다. 반복 후보와 검증 시간 부족은 events.log에 남긴다. 누락된 탐색 판정은 시간이 허용되면 한 번 더 확인한다. CLOSED와 사용자 정지는 자동 탐색을 끝낸다.
-- 자동 후속 실험 직전 `<작업 폴더>.search-<세션>/saved`에 작업 폴더를 보존한다. 퇴행이나 후속 Gate 실패 시 복원 후 Gate를 다시 실행한다. `rejected`는 기각된 작업이다. 진행 중에는 보관 폴더를 건드리지 않는다. 상태와 검색 기록을 확인하고 DONE에서 새 차수가 필요할 때만 승인된 범위와 예산으로 인계한다.
-- model-bringup 0.37.0부터 직전 기각본과 동일한 대용량 파일을 하드 링크로 공유한다. 기각본은 읽기 전용으로 취급한다. 복원 실험은 `cp -a --reflink=auto`로 새 경로에 복사한 뒤 수행한다. 활성 폴더와 `saved`는 중복 제거 대상에서 제외한다.
-- 체크포인트 저장 실패 시 `df`와 해당 세션의 저장 경로를 확인한다. 불완전한 사본은 별도 경로에 격리하고 여유 공간을 확보한다. 기존 결과를 유지한 채 `lean resume`으로 재개하고, `events.log`에서 같은 세션 기준 저장과 후속 비교 등록을 확인한다.
+- 에이전트는 모델 전체에 한 전략을 쓰지 않고 실행 구간마다 수단을 고른다(aviron-model-bringup `skills/model/references/regions.md` "One lever per region", 원인별 수단은 `execution.md`의 표). 작업 폴더의 NOTES.md와 REPORT.md에서 구간 표를 확인한다: 구간별 비용, 원인과 대조 측정 log, 먼저 고른 수단, 비교한 수단, 채택·기각. 대조 측정이 없는 행은 `lead`로 적혀 있어야 한다.
+- `lean status`와 해당 세션의 `gate/<n>.performance.txt`에서 Gate, 정확성 리뷰(`gate/<n>.review.txt`의 CLEAN·FINDING), 성능 근거(PERF), 탐색 종료 근거(SEARCH)를 구분해 보고한다. `PERF SUPPORTED`는 측정 주장을 뒷받침하고 `PERF CONTRADICTED`는 근거와 주장이 충돌한다는 뜻이다. `SEARCH CLOSED`는 주요 구간의 수단마다 그 구간의 대조 측정이 있다는 뜻이고, `SEARCH OPEN`은 남은 가장 큰 후보와 그것을 가를 측정을 적는다. INCONCLUSIVE는 판단에 부족한 측정, UNAVAILABLE은 의견이 없음이다. 두 의견은 Gate 판정을 바꾸지 않는다.
+- **리뷰 뒤에 run은 끝난다(model-bringup 0.34.0에서 자동 후속 실험을 없앰).** `SEARCH OPEN`의 후보를 이어 가려면 작업 폴더를 보관하고, 후보를 `OPERATOR.md`에 적은 뒤 `lean optimize`로 새 차수를 시작한다. 최종 정밀도·배치 크기·메모리 배치가 바뀌었으면 이전 기각 근거가 유효한지 확인하게 한다. hang 설정은 반복하지 않는다.
+- 리뷰가 CLEAN도 FINDING도 내지 않으면 실행기가 한 번 다시 돌리고, 그래도 없으면 `STOPPED` 한다. `jobs/review.log`를 보고 원인을 고친 뒤 `lean resume`으로 잇는다.
+- 기존 커널의 읽기·연산·쓰기 비용을 분리할 때는 작업용 e2에서 스위치와 형상별 시험을 갖춘 진단을 쓸 수 있다. 새 op은 기존 요청 절차와 순절감·참조 검증 조건을 유지한다. 요청이 0건일 때는 주요 구간별로 재사용, 실측 상한, 제약 또는 다음 진단 근거를 확인한다. 요청 한도는 목표 건수가 아니다.
 
 ## plugin을 바꿀 때
 
