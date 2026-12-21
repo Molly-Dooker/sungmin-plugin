@@ -15,6 +15,8 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 
 ## 구성
 
+네 플러그인의 흐름과 명령별 인자는 sungmin 저장소 `aviron-skills/research/tooling/lean/flow_e3cc354_20261221.md`에 비교해 두었다. 실행 전에는 호스트 clone의 커밋과 해당 명령의 `--help`를 대조한다. 같은 버전의 설치 캐시라도 내용이 다를 수 있다.
+
 | 것 | 위치 |
 |---|---|
 | plugin 네 개 | host clone `~/repo/aviron-skills`, branch `develop`: `aviron-model-bringup`(lean), `aviron-model-optimize`(끝난 포팅의 최적화 run), `aviron-kernel-bringup`(새 device op), `aviron-model-prep`(새 종류 모델의 준비: `packets/<모델>/`) |
@@ -64,12 +66,12 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 | VLM | `--target skeleton,batch,vision,perf` 명시 |
 | Action | `--target action,perf` 명시. `--action-policy`를 주면 이 목표가 기본값이다 |
 | 텍스트도 생성하는 Action | `--target skeleton,action,perf` |
-| 이미지 한 장당 클래스 logits 벡터 하나 | `--classify-policy <packet>/classify_policy.json --max-batch <패킷 배치>`로 `classify,perf` 선택(model-bringup 0.34.0에서 `cv`를 `classify`로 바꿈) |
+| 이미지 한 장당 클래스 logits 벡터 하나 | `--classify-policy <packet>/classify_policy.json --max-batch <패킷 배치>`로 `classify,perf` 선택. 정확도만 요청하면 `--target classify` |
 
 이미지 분류는 [분류 실행과 최적화](references/classification.md)를 읽는다. 모델 출력으로 평가 경로를 정하고, 실행 그래프의 각 구간에 필요한 최적화 방법을 고른다. VLM·VLA 안에 합성곱이 있어도 기존 토큰·행동 평가를 유지한다. 검출·분할·시간축 출력에는 전용 평가기가 필요하다.
 
 - 장문·서빙 검증을 요청받으면 `long`·`serving`을 목표에 추가한다. 실행 전에 같은 명령에 `--dry-run`을 붙여 목표, `precision_search`, 커널 잔여량, 남은 시간(`remaining_hours`)과 만료 여부(`expired`)를 확인한다. 예산이 만료됐다면 새 예산을 `--budget-hours`로 지정해야 재개할 수 있다.
-- LLM·VLM의 기본 정책은 `search`다. 브링업 중 탐색은 `perf`에서 수행한다. `fixed`는 정밀도를 유지한다. Fast를 채택한 경우 브링업에서도 후보별 정확도와 Default 대비 배치 1 시간 단축 근거를 확인한다.
+- LLM·VLM·이미지 분류의 기본 정책은 `search`다. 브링업 중 탐색은 `perf`에서 수행한다. `fixed`는 정밀도를 유지한다. Fast를 채택한 경우 브링업에서도 후보별 정확도와 Default 대비 배치 1 시간 단축 근거를 확인한다.
 - 정밀도 탐색을 건너뛴 경우 공용 `skills/model/references/perf.md`에 정의된 `reason_code`와 작업 폴더 안의 비어 있지 않은 로그 경로(`evidence`)를 확인한다. 전체 탐색을 생략하면 `precision_reason`도 필요하다.
 - Action은 패킷의 정책을 따른다. 패킷이 없으면 `fixed`로 진행하고 최적화에서는 관측별 `mae_pairs`, `judge_ratio`, `chunk_speedup`을 확인한다. 이 경우 기준 파일 해시 검증은 제공되지 않는다.
 
@@ -85,12 +87,13 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 시작 직후:
 
-- 이미지 분류는 wrapper가 패킷의 MODEL.md와 고정 참조를 자동으로 배치한다. 아래 토큰 기준값 생성과 수동 복사는 건너뛴다.
-- **그 외 packet이 있는 모델**(aviron-skills clone의 `packets/<모델>/`: AutoMoT, Alpamayo2-Edge, DiffusionDrive V2 SEL 등)은 그 `MODEL.md`를 작업 폴더 `refs/operator/MODEL.md`로 복사한다. 그 모델만의 구조·mask·perf 단위가 여기에만 있다(12-10에 plugin 지침에서 옮김). 기준값 만드는 법과 목표 조합은 packet의 `README.md`에 있다. 새 모델의 준비물도 plugin 지침이 아니라 packet에 둔다.
-- 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다: 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개)). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
+- 패킷이 있으면 실행기가 출력한 장비 작업 폴더에 `refs/operator/`를 만들고 패킷의 `MODEL.md`를 그 안에 복사한다. 모델별 입력과 기준 파일은 패킷 `README.md`를 따른다. 이미지 분류는 [분류 기준 파일 배치와 검증](references/classification.md)을 따른다.
+- **토큰 모델**은 운영자 HF 기준값을 작업 폴더 `refs/operator/`에 넣는다. 긴 프롬프트(`scripts/hf_long_ref.py`), 판정 세트(`scripts/hf_judge_ref.py`: 텍스트 36개, 이미지 28개). 5090_2에서 만든다. 층 기준값(`scripts/hf_layer_ref.py`)은 미리 넣지 않는다: 층별 PCC는 run의 기록이 아니고(aviron-model-bringup 0.7.7), top-1이 기준에 못 미치거나 떨어졌을 때 에이전트가 어긋나는 층을 찾는 데 쓴다.
 - **action 정책을 전달한 run**은 기준 파일 배치 후 작업 폴더에서 `python3 plugin/scripts/action_policy.py`로 파일 수와 해시를 확인한다. 출력과 host `run.json`의 `action_policy`를 대조한다. 불일치하면 원본과 배치 경로를 먼저 확인하고, 실행 중인 정책이나 기준값을 임의로 바꾸지 않는다.
 - **기준 토큰은 순수한 greedy여야 한다.** checkpoint의 `generation_config.json`에 `repetition_penalty` 등이 있으면 `model.generate(do_sample=False)`에도 걸린다. 만들 때 keyword로 끄고(`repetition_penalty=1.0`), 만든 토큰이 logits의 argmax와 같은지 확인한다. 에이전트가 만든 기준값(`refs/hf/`)도 같은지 본다.
 - 에이전트는 GPU PC를 직접 쓸 수 있다(plugin의 `prompts/gpu.md`: 5090_2 우선, 5090_3·5090_4는 필요하면 venv를 세팅). skeleton용 HF 기준값을 보드 PC의 CPU로 만들기 시작하면 작업 폴더의 `OPERATOR.md`에 그 문서를 가리키는 메모를 쓰고 `lean resume`로 이어 간다.
+
+자동 커널 요청에는 부모 run의 `--power-cycle` 설정이 전달된다. `off`에서 hang이 나면 복구 여부를 확인한 뒤 재개한다.
 
 새 op: 에이전트가 run 첫머리에 "새 메커니즘이고 맞는 op이 없다"고 판정하면 명세를 쓰고 세션을 끝낸다. wrapper가 kernel bring-up run을 띄워(`--kernel-hours`, 기본 6) op을 run 전용 e2에 합치고 에이전트를 재개한다. wrapper는 커널 run 전에 요청의 기준 계산을 CPU에서 돌려 보고, 안 돌면 오류를 에이전트에게 돌려준다. 커널 run이 `BLOCKED`로 끝나면 run은 그 사유로 `STOPPED` 한다: op이 완성돼 있을 수 있으니 사유를 사용자에게 보고하고, 풀리면 `lean resume … --e2-add`로 이어 간다. 이미 있는 op을 주려면 `--e2-add '<git 위치>#<branch>'`를 쓴다. 공용 e2는 건드리지 않는다.
 
@@ -135,6 +138,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 ## 장문 prefill과 배치 회귀 확인
 
 - 토큰 모델 최적화 전에 run.json의 `target`, `max_batch`, `prefill_evidence`와 작업 폴더에 복사된 plugin을 확인한다. 새 검사 적용 여부는 시작 시 기록으로 판별한다. 이전 결과를 새 기준으로 재생하면 별도 검산으로 표시한다.
+- `long` 목표는 기록과 재실행 모두 `long_counts`에 프롬프트별 `[prompt_tokens, top1_hits, top5_hits, steps]`를 남긴다. 8K와 16K 입력을 모두 포함하고 각 64단계를 검증한다. 기존 명령에 집계값만 있으면 원래 입력으로 다시 측정해 명령을 갱신한다.
 - `long`이 포함된 새 최적화에서는 8,192·16,384토큰 각각 B1과 최대 배치의 TTFT를 기록한다. 전후 입력, 정밀도, KV, trace 설정을 맞추고 따로 예열한 뒤 교대로 각 3회 이상 잰다. 모든 요청의 첫 토큰이 준비된 시점을 사용한다. `long_ttft_ms`의 각 조건별 중앙값 비율과 HF 장문 정확도를 함께 확인한다. 가장 큰 prefill 구간 길이의 직전·경계·직후의 첫 토큰과 logits도 비교한다.
 - `batch`가 있고 최대 배치가 2 이상이면 같은 프롬프트와 슬롯에서 최대 용량 단독·동시 실행의 전체 greedy 토큰열을 비교한다. 최대 용량 자체를 1로 바꿨을 때의 차이는 별도로 보고한다. `batch_outputs`와 `long_ttft_ms` 형식과 적용 조건은 aviron-model-optimize의 optimize skill과 aviron-model-bringup의 `scripts/measurement.py`에서 확인한다.
 - 배치 묶음 변경 뒤 정확도가 달라지면 동일 표본에서 prefill만 한 행씩 실행하고 기존 묶음도 재현한다. 최대 입력 길이가 분할 경계를 넘었는지와 최초 차이 위치를 기록한다. 모델별 수치와 검산 예는 sungmin의 `aviron-skills/results/llama32_3b_w8a8/01_20261218/experiments/longprefill/`에 있다.
@@ -150,10 +154,10 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 끝난(`DONE`) bring-up run을 같은 run 폴더와 작업 폴더에서 이어 간다. 명령과 옵션의 원본은 plugin skill `aviron-model-optimize:optimize-run`이다.
 
 - 시작 전에 `DONE` 상태와 해당 세션의 `gate/<n>.log` 통과 기록, `gate/<n>.result.json`의 모델 ID와 목표를 확인한다. 중단된 작업은 `lean resume`으로 잇는다. 같은 clone을 변경하므로 먼저 작업 폴더를 보관한다.
-- `lean optimize <run 폴더> --runner <러너> --budget-hours <h>`는 기존 목표에 optimize를 추가하고 최적화 플러그인을 불러온다. 모델별 최적화 제약과 근거는 패킷 `MODEL.md`의 `Optimization` 절에 둔다. 공통 최적화 플러그인을 사용하고 인계 전에 작업 폴더의 `refs/operator/MODEL.md`에 반영됐는지 확인한다. LLM·VLM은 정책을 상속하며 변경할 때만 `--precision-policy search|fixed`를 지정한다. 이전 Default와 Fast가 있으면 둘 다 재측정한다.
+- `lean optimize <run 폴더> --runner <러너> --budget-hours <h>`는 기존 목표에 optimize를 추가하고 최적화 플러그인을 불러온다. 모델별 최적화 제약과 근거는 패킷 `MODEL.md`의 `Optimization` 절에 둔다. 공통 최적화 플러그인을 사용하고 인계 전에 작업 폴더의 `refs/operator/MODEL.md`에 반영됐는지 확인한다. LLM·VLM·이미지 분류는 정책을 상속하며 변경할 때만 `--precision-policy search|fixed`를 지정한다. 이전 Default와 Fast가 있으면 둘 다 재측정한다.
 - 이미 시작한 작업은 `lean resume <run 폴더> --runner <러너>`로 잇는다. 새 예산은 `--budget-hours`를 명시할 때만 시작한다. 커널 옵션을 생략하면 잔여량과 시간을 유지한다. 양수 `--max-ops`는 그 시점부터 새로 센다. `--max-ops 0` 또는 `--kernel-hours 0`은 자동 커널 작업을 끈다.
 - action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
-- 이전 측정 명령을 이어 쓸 때는 공용 `skills/model/references/perf.md`의 Gate evidence를 확인한다. 기록과 재실행 모두 원본 시간과 반올림 전 속도비가 필요하다. `run.json`의 `precision_history`에서 이전 Default를 확인하고 최적화의 `base_precision`과 대조한다. perf와 optimize는 같은 최종 Default를 측정한다.
+- 이전 측정 명령을 이어 쓸 때는 공용 `skills/model/references/perf.md`의 Gate evidence를 확인한다. 기록과 재실행에 출력별 원본 시간을 남기고 속도비를 요구하는 단계에서는 반올림 전 값을 쓴다. `run.json`의 `precision_history`에서 이전 Default를 확인하고 최적화의 `base_precision`과 대조한다. perf와 optimize는 같은 최종 Default를 측정한다.
 - Action은 패킷 유무에 관계없이 새 검증 규칙이 적용된 perf와 optimize에서 `chunk_ms` 시간 쌍과 입력별 `mae_pairs`를 기록한다. 정밀도 판정을 생략한 perf도 포함한다. 호스트의 `action_start.json`에 저장된 최초 Start MAE는 유지하고 재측정 변동은 별도로 기록한다. 기존 run의 입력별 값은 원본 로그에서 복원하고 집계값으로 추정하지 않는다. 자세한 형식은 공용 `skills/model/references/action-policy.md`를 따른다.
 - 결과는 `REPORT.md`의 "Optimization" 절과 마지막 gate log의 `optimize` 줄이다. 별도 벤치마크를 요청받은 경우에만 끝난 뒤 같은 도구와 문항으로 다시 재고, 전과 답이 바뀐 문항 수를 본다.
 
@@ -161,7 +165,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 - 에이전트는 모델 전체에 한 전략을 쓰지 않고 실행 구간마다 수단을 고른다(aviron-model-bringup `skills/model/references/regions.md` "One lever per region", 원인별 수단은 `execution.md`의 표). 작업 폴더의 NOTES.md와 REPORT.md에서 구간 표를 확인한다: 구간별 비용, 원인과 대조 측정 log, 먼저 고른 수단, 비교한 수단, 채택·기각. 대조 측정이 없는 행은 `lead`로 적혀 있어야 한다.
 - `lean status`와 해당 세션의 `gate/<n>.performance.txt`에서 Gate, 정확성 리뷰(`gate/<n>.review.txt`의 CLEAN·FINDING), 성능 근거(PERF), 탐색 종료 근거(SEARCH)를 구분해 보고한다. `PERF SUPPORTED`는 측정 주장을 뒷받침하고 `PERF CONTRADICTED`는 근거와 주장이 충돌한다는 뜻이다. `SEARCH CLOSED`는 주요 구간의 수단마다 그 구간의 대조 측정이 있다는 뜻이고, `SEARCH OPEN`은 남은 가장 큰 후보와 그것을 가를 측정을 적는다. INCONCLUSIVE는 판단에 부족한 측정, UNAVAILABLE은 의견이 없음이다. 두 의견은 Gate 판정을 바꾸지 않는다.
-- **리뷰 뒤에 run은 끝난다(model-bringup 0.34.0에서 자동 후속 실험을 없앰).** `SEARCH OPEN`의 후보를 이어 가려면 작업 폴더를 보관하고, 후보를 `OPERATOR.md`에 적은 뒤 `lean optimize`로 새 차수를 시작한다. 최종 정밀도·배치 크기·메모리 배치가 바뀌었으면 이전 기각 근거가 유효한지 확인하게 한다. hang 설정은 반복하지 않는다.
+- **탐색 의견만으로 후속 실험을 자동 시작하지 않는다.** `SEARCH OPEN`의 후보를 이어 가려면 작업 폴더를 보관하고, 후보를 `OPERATOR.md`에 적은 뒤 `lean optimize`로 새 차수를 시작한다. 최종 정밀도·배치 크기·메모리 배치가 바뀌었으면 이전 기각 근거가 유효한지 확인하게 한다. hang 설정은 반복하지 않는다.
 - 리뷰가 CLEAN도 FINDING도 내지 않으면 실행기가 한 번 다시 돌리고, 그래도 없으면 `STOPPED` 한다. `jobs/review.log`를 보고 원인을 고친 뒤 `lean resume`으로 잇는다.
 - 기존 커널의 읽기·연산·쓰기 비용을 분리할 때는 작업용 e2에서 스위치와 형상별 시험을 갖춘 진단을 쓸 수 있다. 새 op은 기존 요청 절차와 순절감·참조 검증 조건을 유지한다. 요청이 0건일 때는 주요 구간별로 재사용, 실측 상한, 제약 또는 다음 진단 근거를 확인한다. 요청 한도는 목표 건수가 아니다.
 
