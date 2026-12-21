@@ -21,9 +21,9 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 | wrapper | `~/repo/aviron-skills/plugins/aviron-model-bringup/bin/lean`. clone에서 실행한다. 설치본은 chat의 skill 목록용이다 |
 | run 기록 | host `~/lean_runs/<모델>_<시각>/` (`run.json`, `status.json`, `events.log`, `gate/`, `goal.md`, 커널 run은 `kernel/`) |
 | 작업 폴더 | myA0 `/home/bos/bt_work/lean_<run id>/` (포팅 `aviron-transformers/`, `refs/`, run 전용 e2 `e2/`, 에이전트의 `NOTES.md`, `REPORT.md`, `result.json`) |
-| 실행 환경 | myA0 `/home/bos/repo` (`tt-metal-e2`, `aviron-transformers`, `python_env`, `vllm-aviron-plugin`). run은 읽기만 한다 |
+| 실행 환경 | myA0 `/home/bos/repo` (`tt-metal-e2`, `aviron-transformers`, `python_env`, `vllm-aviron-plugin`). run은 읽기만 한다. 공용 코드 대조와 통합은 이 장비의 checkout에서 한다. 호스트에 같은 저장소가 있다고 가정하지 않는다 |
 | 참고 저장소 | myA0 `/home/bos/repo`의 upstream `tt-metal`(`main`만 받음)과 `tt-isa-documentation`(12-10부터). clean-room이 아닌 run의 자료다. wrapper(`lean bringup`, `lean optimize`, `lean resume`, `kb start`)가 run을 시작할 때 이 둘과 `tt-metal-e2`를 fetch한다 |
-| 보관본 | 끝난 run의 최종 코드, 기준 commit 대비 diff, 노트·보고서·log. myA0 `/home/bos/bt_work/_archive/<작업 폴더 이름>/`과 host `~/lean_runs/_archive/` 두 벌 |
+| 보관본 | 끝난 run의 최종 코드, 기준 commit 대비 diff, 노트·보고서·log. 장치 `/home/bos/bt_work/_archive/<작업 폴더 이름>/`에서 만들고 host `~/lean_runs/_archive/`로 옮겨 검증한다 |
 | 커널 모음 | aviron-transformers `kernels/`(12-07부터): 지난 run이 만든 새 device op(`ops/`)과 기존 커널 변경(`patches/`), 적용 도구 `apply.py`. tt-metal-e2에는 올리지 않고 여기에 둔다. run의 에이전트는 새 op이나 커널 요청 전에 여기를 먼저 보고 자기 e2 사본에 적용한다(clean-room run도 읽을 수 있다) |
 | 문서 | sungmin `aviron-skills/AGENTS.md`가 배치 기준이다. `results/<모델>/README.md`에서 현재 run과 재현 방법을 찾는다. 모델별 조사는 해당 모델의 `research/`, 공통 조사는 `aviron-skills/research/`에 둔다. `_legacy/`는 보존 전용이다. |
 
@@ -123,7 +123,14 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 5. run에서 본 문제는 해당 run의 `05_improvements.md`에 기록한다. 번호는 `results/README.md`를 확인한다. 모델 README에는 현재 설정과 커밋, 측정 범위와 최종 수치, 재현 경로와 남은 일을 갱신한다. 흐름별 기록, 개선 후보, 공유용 요약, 부속 자료는 sungmin `aviron-skills/AGENTS.md`의 “결과 폴더” 규칙을 따른다.
 6. **run이 남긴 matmul sweep을 표에 합친다.** 작업 폴더에 `matmul_sweep/`가 있으면 그 log를 host로 가져와 aviron-skills clone에서 `plugins/aviron-model-bringup/scripts/hw_probe.py table <log들> > matmul_table.json.new`로 합친다. 실패(`failed`)가 는 항목과 1위가 바뀐 항목을 보고 `matmul_table.json`을 바꿔 commit한다. 표의 e2 commit이 run의 실행 환경과 다르면 합치지 않고 사용자에게 알린다(e2가 바뀌면 표를 다시 잰다).
 7. **작업 폴더를 보관한다.** 보관 도구는 일반 clone과 연결된 Git 작업 트리의 HEAD까지 보관한다. 미커밋 변경이나 추적되지 않은 파일이 있으면 중단한다. 이때 변경은 별도 패치(`git diff --binary HEAD`)로, 필요한 미추적 파일은 따로 복사해 복원 여부를 확인한다. 보관을 위해 원본 변경을 버리지 않는다. `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
-8. 작업 폴더(weight cache, run 전용 e2 사본으로 20 GB 이상)와 HF checkpoint를 지우는 것은 보관본을 만든 뒤 어느 것을 지울지 사용자에게 묻는다. 작업 폴더를 남기는 모델은 그 모델의 HF checkpoint도 남긴다(offline 실행에 필요).
+8. 삭제 요청이 있으면 승인된 항목만 아래 절차로 정리한다. 범위가 불분명하면 남길 실행 환경과 삭제 대상을 먼저 확인한다.
+
+## 작업 폴더 정리와 복원 검증
+
+- 실행 중인 작업과 외부 의존성을 먼저 확인한다. 장치가 비어 있어도 다른 데모나 실험이 작업 폴더를 쓸 수 있다. 실행 스크립트의 기본 경로와 환경 변수, 심볼릭 링크, Git 작업 트리와 공유 객체, 라이브러리의 RPATH·RUNPATH를 확인한다. 가중치는 다른 모델의 참조와 오프라인 실행에 필요한지 확인한다.
+- 보존할 모델과 커널은 변경 파일과 미추적 소스를 포함해 대조한다. 별도 사본 또는 임시 Git 인덱스에서 기준 커밋에 패치를 적용하고 `git write-tree`로 원본 트리와 비교한다. 이력을 변경했다면 새로 받을 수 있는 기준 커밋으로 복원을 반복한다. 원래 측정 커밋과 현재 복원용 커밋을 구분해 기록한다.
+- 계속 쓰는 실행 환경은 작업 폴더 밖에 둔다. 기존 경로를 임시로 분리하고 실제로 로드된 라이브러리와 가중치 위치를 확인한다. 빈 캐시의 장치 시험과 서비스 초기화를 확인한 뒤 이전 사본을 지운다. 소스 일치, 장치 시험, 전체 모델 평가 중 수행한 범위를 보고한다.
+- 백업을 옮기면 대상에서 파일 목록과 SHA-256을 대조한다. 고유한 파일은 보존하고 확인된 중복만 정리한다. 정리 전후 같은 파일시스템의 `df -B1` 가용량 차이와 남은 경로를 기록한다.
 
 ## 장문 prefill과 배치 회귀 확인
 

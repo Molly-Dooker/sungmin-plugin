@@ -28,10 +28,10 @@ sungmin-plugin/
 
 - sungmin 문서는 상대 링크 대신 "sungmin 저장소 기준 경로"(`aviron-skills/…`)로 적는다. 플러그인 안 링크는 `references/<file>.md`, `../SKILL.md`처럼 상대 경로로 쓴다.
 - `description`에 적용 시점을 적어 skill이 자동으로 선택되게 한다.
-- 서버 이름과 절대 경로는 skill 본문에 적지 않는다. A0 경로는 `a0-bringup/SKILL.md` "환경 값" 표에만 기본값으로 두고, 본문 명령은 변수(`$REPO` 등)로 쓴다.
+- 서버 이름과 절대 경로는 skill 본문에 적지 않는다. A0 경로는 `a0-bringup/SKILL.md` "구성" 표에만 기본값으로 두고, 본문 명령은 변수(`$REPO` 등)로 쓴다.
 - 같은 규칙은 한 곳에만 둔다. A0 공통 운영 규칙은 `a0-bringup/SKILL.md`다.
 - 버전 이력("0.NN부터", 옛 이름·경로)은 skill에 적지 않고 Git 이력에서 확인한다. 모델별 기록과 공통 조사 위치는 sungmin `aviron-skills/AGENTS.md`를 따른다.
-- 문서 지도, 차수·단계 폴더 규칙, 기록 규칙, 옛 이름 대조처럼 문서 자체에 대한 규칙은 sungmin 각 폴더의 `AGENTS.md`에 둔다. 서버별 접속·경로·환경처럼 서버마다 바뀌는 사실은 sungmin `aviron-skills/TODO.md` "서버" 표에 둔다. 운영 명령(상태 보기·멈추기·인증·참조·백업)은 `a0-bringup/references/run.md`에 둔다.
+- 문서 지도, 차수·단계 폴더 규칙, 기록 규칙, 옛 이름 대조처럼 문서 자체에 대한 규칙은 sungmin 각 폴더의 `AGENTS.md`에 둔다. 서버별 접속·경로·환경처럼 서버마다 바뀌는 사실은 sungmin `aviron-skills/TODO.md` "서버" 표에 둔다. 실행과 복원, 작업 폴더 정리는 [a0-bringup](plugins/sungmin/skills/a0-bringup/SKILL.md)에서 관리한다.
 
 ## 설치
 
