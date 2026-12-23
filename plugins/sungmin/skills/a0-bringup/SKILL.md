@@ -34,7 +34,7 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 | 장비 | 쓰임 |
 |---|---|
 | myA0 | bring-up run, 처음 돌려 보는 설정의 측정. 스마트 플러그로 보드 전원 복구 가능 |
-| 5090_2 (`ssh 5090_2`, `~/lean_ref/venv/bin/python`) | GPU가 필요한 HF 기준값. 보드 PC의 CPU에서 장치 작업 옆에 HF를 돌리지 않는다. 주행 모델의 closed loop(AlpaSim `~/alpasim`, docker)도 여기서 돌고 A0 서버를 부른다 |
+| 5090_2 (`ssh 5090_2`, `~/lean_ref/venv/bin/python`) | GPU가 필요한 HF 기준값. 보드 PC의 CPU에서 장치 작업 옆에 HF를 돌리지 않는다. 주행 모델의 폐루프 데모는 여기서 AlpaSim을 실행해 A0 서버를 호출한다. 설치 경로와 실행기는 모델별 README에서 확인한다 |
 | AI001, AI005 | 벤치마크 병행용. 다른 사람도 쓴다. 전원 복구 수단이 없다. 비어 있는지(`/sys/module/bos/refcnt` 0) 먼저 보고, myA0에서 이미 돌려 본 설정만 돌린다 |
 
 ## 에이전트 위치와 계정
@@ -197,4 +197,4 @@ commit 메시지는 영어로 `aviron-model-bringup <version>: …` 형식을 �
 | 새 device op 하나만 만들기 | plugin skill `aviron-kernel-bringup:kernel-run` |
 | 벤치마크 | 별도로 측정한 결과를 `results/<모델>/<run>/04_benchmark.md`에 기록 |
 | myA0 보드와 PC 전원 구분, hang·SSH 불통 복구, sudo 설정 | [references/power.md](references/power.md) |
-| Alpamayo2-Edge AlpaSim과 A0 서버의 코드 위치, 실행 환경, CPU와 장치 분담 | sungmin `aviron-skills/results/alpamayo2_edge/README.md`의 현재 재현 경로와 활성 run의 `handoff.md` |
+| Alpamayo2-Edge의 공식 DFlash2, A0 서버, AlpaSim 폐루프 데모와 영상 생성 | sungmin `aviron-skills/results/alpamayo2_edge/README.md`의 현재 실행 경로를 따른다. 영상의 최신 6장 이후 A0 시간과 전체 지연을 구분한다. 폐루프 결과를 보고할 때 드라이버의 지연 보상과 궤적 혼합 여부를 함께 밝힌다 |
