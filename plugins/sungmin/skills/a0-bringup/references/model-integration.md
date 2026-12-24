@@ -32,5 +32,6 @@
 
 - 실험 스크립트의 임시 import, monkey patch, 별도 런타임 의존성을 찾는다. 사용자 명령에서 선택된 설정이 워밍업과 trace 캡처 전에 적용되는지 확인한다. 정확도나 안정성을 확인하지 못한 경로는 명시적 옵션으로 둔다.
 - `examples/README.md`, `docs/a0-models.md`, `tests/hardware/test_a0_models.py`, `kernels/a0-models.txt`를 대조한다. 패키지에 포함할 헤더·데이터는 `pyproject.toml`과 `qualification/tools/check_a0_install.py`에 등록하고 설치한 wheel에서 확인한다.
+- 공용 모듈 `src/tt_transformers/ops/decode_span/`의 `span.py`와 `kernels/`는 aviron-skills `plugins/aviron-model-optimize/skills/optimize/decode_span/`의 사본이다. 한쪽을 고치면 다른 쪽도 맞추고 해시로 확인한다. run이 모델 패키지 안에 둔 사본은 통합할 때 이 공용 모듈로 바꾸고 출력을 다시 대조한다.
 - 새 작업 사본에서 패치를 적용하고 문서 링크, 실행 파일과 옵션, 호스트 테스트를 확인한다. 실제 장치는 [운영 지침](../SKILL.md)에 따라 한 번에 한 작업만 실행한다. 고정 입력에서 변경 전후, 입력 교체와 복귀, eager와 trace를 비교한다.
 - 반영한 저장소와 브랜치, 커밋, 푸시 여부, 장치와 런타임, 검증 범위 및 미확인 사항을 보고한다. 상세 실험과 복구 이력은 sungmin 저장소의 `aviron-skills/results/<모델>/`에 남긴다.
