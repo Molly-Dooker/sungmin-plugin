@@ -1,6 +1,6 @@
 ---
 name: a0-bringup
-description: BOS N1 A0 모델 브링업(aviron-skills `develop`의 lean 파이프라인) 작업 지침. 작업 시작(현재 기준 요약), lean run 시작·상태 확인·정지·이어 가기, run 전후 운영자 작업(HF 기준값, 벤치마크, 공용 코드 보고), aviron-skills 플러그인 변경, 문서 기록, 스마트 플러그(plugon·plugoff·plugstatus)로 myA0 보드 전원 확인·조작, myA0 장치 hang 수동 복구, SSH 불통 시 PC 전원 복구(pc_plugstatus·pc_plugoff·pc_plugon) 전에 적용한다.
+description: BOS N1 A0 모델 브링업(aviron-skills `develop`의 lean 파이프라인) 작업 지침. 작업 시작(현재 기준 요약), lean run 시작·상태 확인·정지·이어 가기, run 전후 운영자 작업(HF 기준값, 벤치마크, 공용 코드 보고), aviron-transformers 모델 통합과 examples README 작성, aviron-skills 플러그인 변경, 문서 기록, 스마트 플러그(plugon·plugoff·plugstatus)로 myA0 보드 전원 확인·조작, myA0 장치 hang 수동 복구, SSH 불통 시 PC 전원 복구(pc_plugstatus·pc_plugoff·pc_plugon) 전에 적용한다.
 ---
 
 # A0 모델 브링업 (lean)
@@ -122,6 +122,8 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - 바꾼 설정과 측정은 해당 run의 흐름 문서에서 연결한다. 상세 실험과 CSV는 `experiments/<주제>/`, 시연 설정과 스크립트는 `demo/<환경>/`에 둔다. 세션을 넘길 때는 run의 `handoff.md`에 현재 커밋, 재개 명령, 미확인 사항과 다음 작업을 적고 모델 README에서 연결한다.
 
 ## run이 끝나면
+
+공용 aviron-transformers에 모델이나 최적화를 반영하거나 예제를 정리할 때는 [모델 통합과 예제 작성](references/model-integration.md)을 따른다.
 
 1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(myA0 작업 폴더)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
 2. **벤치마크는 운영자가 따로 잰다**. MMLU, VLM은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
