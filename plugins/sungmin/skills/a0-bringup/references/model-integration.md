@@ -1,8 +1,10 @@
 # aviron-transformers 모델 통합과 예제 작성
 
-사용자가 공용 저장소 반영을 요청하면 적용한다. 형식 기준은 aviron-transformers의 `examples/alpamayo2_edge/README.md`와 `demo/`다. 기존 모델의 패키지 이름과 공개 실행 명령은 가능한 한 유지한다.
+사용자가 공용 저장소 반영을 요청하면 적용한다. 형식 기준은 aviron-transformers의 `examples/alpamayo2_edge/README.md`와 `demo/`다. 기존 모델의 Python 패키지 이름은 유지한다.
 
 ## 경로
+
+정식 A0 예제의 `examples/<model>/` 바로 아래에는 **`README.md`와 `demo/`만** 둔다. 기존 경로용 심볼릭 링크, `__init__.py`, 환경 설정 파일, 벤치마크, 메타데이터 폴더를 최상위에 남기지 않는다. 환경 설정은 `demo/env.sh`에 두고, 서빙에 필요한 `vllm_bundle/`은 모델 소스 패키지로 옮겨 wheel에 포함한다. 이전 경로를 사용하는 명령, 문서, import와 테스트를 함께 고친다. 커밋 전 실제 디렉터리와 Git에 기록한 항목을 모두 확인한다.
 
 `<model>`은 소문자와 밑줄로 된 패키지 이름이다. HF ID는 README 제목과 다운로드 명령에 그대로 쓴다.
 
