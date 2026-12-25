@@ -109,7 +109,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - **에이전트에게 전할 메모는 작업 폴더의 `OPERATOR.md`에 덧붙인다**(`NOTES.md` 끝이 아니다). wrapper가 새로 더한 부분을 다음 세션의 prompt에 붙인다. 도는 세션에는 끼어들지 않으므로 바로 전하려면 `lean resume`로 세션을 바꾼다.
 - 상태는 `lean status <run 폴더>`와 `NOTES.md`(myA0 작업 폴더)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
 - 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다.
-- 자동 전원 복구가 켜진 run에서 장치 hang은 wrapper가 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 보드용 `plugoff`·`plugon`과 PC 본체용 `pc_plugoff`·`pc_plugon`은 서로 다른 플러그를 제어한다. SSH와 일반 재부팅이 모두 불가능할 때만 PC 전원 차단을 최후 수단으로 검토한다. PC 절차는 미검증이며 자동 복구에 포함하지 않는다. 전원 조작 전 [복구 절차](references/power.md)를 읽는다.
+- 자동 전원 복구가 켜진 run에서 장치 hang은 wrapper가 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 보드용 `plugoff`·`plugon`과 PC 본체용 `pc_plugoff`·`pc_plugon`은 서로 다른 플러그를 제어한다. SSH와 일반 재부팅이 모두 불가능할 때만 PC 전원 차단을 최후 수단으로 검토한다. PC 절차는 한 번(12-25) 수행했고 자동 복구에 포함하지 않는다. 전원 조작 전 [복구 절차](references/power.md)를 읽는다.
 
 ## run 밖의 장치 작업
 
