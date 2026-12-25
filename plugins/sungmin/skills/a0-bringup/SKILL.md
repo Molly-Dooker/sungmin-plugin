@@ -113,11 +113,12 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 ## run 밖의 장치 작업
 
-끝난 run의 포팅으로 운영자가 데모, 시험, closed loop 서버를 돌릴 때다.
+끝난 run의 포팅으로 운영자가 데모, 시험, 실험, closed loop 서버를 돌릴 때다. 사용자가 작업 폴더에서 실험을 해 보자고 하면 이 절의 방식으로 직접 한다. `lean optimize`나 `lean resume`은 run을 요청받았을 때만 시작한다.
 
 - 그 run의 작업 폴더에서 job tool로 돌린다: `LEAN_WS=<작업 폴더> bash <작업 폴더>/plugin/device/job start --device <새 label> <최대 초> "<명령>"`. 명령 앞에 환경 script(작업 폴더의 `plugin/device/env.sh`를 부르고 cache를 따로 두는 것)를 source한다. log는 `<작업 폴더>/jobs/<label>.log`다.
 - 장치 명령은 한 번에 하나다. job tool이 `/tmp/tt-a0-host-work-<uid>.lock`을 잡는다. 시작 전 `/sys/module/bos/refcnt`가 0인지, 도는 run이 없는지 본다.
 - `--device` job에는 `job stop`을 쓰지 않는다. 서버는 자기 종료 요청(예: AlpaSim 서버의 `quit`)으로 장치를 닫고 끝나게 한다.
+- 새로 쓴 커널이 들어간 프로그램의 첫 실행은 짧은 제한 시간으로 따로 돌리고, 시작 전에 미커밋 변경을 host에도 둔다. 프로그램이 끝나지 않으면 보드 복구가 필요하고 PC까지 멈춘 적이 있다(12-25). 커널에서 NoC 읽기·쓰기의 목적지는 L1 버퍼로 한다. 커널 전역 변수는 NoC가 닿지 않는다.
 - 고치는 곳은 작업 폴더의 clone이고, commit은 local에 둔다. `/home/bos/repo`는 고치지 않는다. e2를 다시 빌드할 때도 같은 환경 script를 source한다.
 - 바꾼 설정과 측정은 해당 run의 흐름 문서에서 연결한다. 상세 실험과 CSV는 `experiments/<주제>/`, 시연 설정과 스크립트는 `demo/<환경>/`에 둔다. 세션을 넘길 때는 run의 `handoff.md`에 현재 커밋, 재개 명령, 미확인 사항과 다음 작업을 적고 모델 README에서 연결한다.
 
@@ -164,7 +165,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - 최적화 run은 컨텍스트가 85%에 이르면 대화를 새로 바꾼다(bringup 0.46.0부터, 한 번 자동 요약된 대화는 1시간 조건 없이). 시작 전 `--dry-run`의 `conversation_handoff=` 줄로 확인한다. 리뷰 지적은 작업 폴더의 `REVIEW.md`에 남으므로 재개 때 따로 전하지 않는다. `lean status`의 `gates N (failed rounds M)`에서 N은 돈 gate 수, M은 실패해 되돌린 횟수다. `--agent-env`는 러너가 같으면 재개 때 유지되고 `--agent-env ''`로 지운다(0.47.0부터).
 - 퓨징 후보는 첫 프로파일에서 찾고 전용 커널을 요청하기 전에 같은 구간의 기존 구현과 비교한다. 적용 순서와 검증 방법은 aviron-skills의 `plugins/aviron-model-optimize/skills/optimize/fusion.md`를 따른다. 디코드에서 어텐션 사이 구간은 같은 폴더의 `decode-span.md`에 e2 빌드 없이 쓰는 구현이 있다. 기존 구현을 비교하는 데는 모델 run 시간을 쓰며 새 커널 요청 횟수는 차감하지 않는다.
 - 퓨징 전후 가중치 읽기 방식을 맞춘다. 6포트 기준선은 실행에 사용한 e2 빌드에 `kernels/patches/noc2axi_six_ports`가 포함됐는지와 실행 시 설정을 모두 확인한다. 읽기 방식까지 달라지면 같은 방식의 대조군을 추가하고, 분리 측정이 어려우면 전체 경로의 개선율로 보고한다.
-- 일반 최적화에서는 현재 dispatch 모드를 유지한다. FD 예약 코어 회수나 상주 실행을 따로 시험할 때는 제출 방식과 코어 수를 구분해 기록한다. 연산마다 호스트가 제출한 결과와 한 프로그램이 여러 스텝을 실행한 결과를 구분한다. myA0 사례는 sungmin의 `aviron-skills/research/tooling/lean/fuse_FD_24core_20261223.md`를 참고한다.
+- 일반 최적화에서는 현재 dispatch 모드를 유지한다. FD 예약 코어 회수나 상주 실행을 따로 시험할 때는 제출 방식과 코어 수를 구분해 기록한다. 연산마다 호스트가 제출한 결과와 한 프로그램이 여러 스텝을 실행한 결과를 구분한다. myA0 사례는 sungmin의 `aviron-skills/research/tooling/lean/fuse_FD_24core_20261223.md`와 `aviron-skills/results/lfm3_vl_2b/02_20261225/experiments/megakernel/README.md`(상주 프로그램이 FD와 SD에서 같은 속도, 믹서를 스팬에 넣은 결과)를 참고한다.
 - 이미 시작한 작업은 `lean resume <run 폴더> --runner <러너>`로 잇는다. 새 예산은 `--budget-hours`를 명시할 때만 시작한다. 커널 옵션을 생략하면 잔여량과 시간을 유지한다. 양수 `--max-ops`는 그 시점부터 새로 센다. `--max-ops 0` 또는 `--kernel-hours 0`은 자동 커널 작업을 끈다.
 - action 정책은 인계 시 자동으로 이어진다. 정책 없는 기존 run에 처음 적용할 때는 새 plugin 사본을 받는 인계 명령에 `--action-policy <packet>/action_policy.json`을 추가한다. 재개 전에 이전 정밀도 실험 기록과 대기 중인 작업, OPERATOR.md에 남은 지시를 확인한다. `precision=search`는 검증한 혼합 정밀도를 채택할 수 있고 `fixed`는 기존 형식을 유지한다. 구체적인 탐색 순서는 optimize skill을 따른다.
 - 이전 측정 명령을 이어 쓸 때는 공용 `skills/model/references/perf.md`의 Gate evidence를 확인한다. 기록과 재실행에 출력별 원본 시간을 남기고 속도비를 요구하는 단계에서는 반올림 전 값을 쓴다. `run.json`의 `precision_history`에서 이전 Default를 확인하고 최적화의 `base_precision`과 대조한다. perf와 optimize는 같은 최종 Default를 측정한다.
