@@ -114,7 +114,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 - 중단 뒤에는 `lean status`와 실제 작업 상태를 확인한다. `STOPPED`이고 작업 폴더의 `result.json`이 `complete`이면 `lean gate <run 폴더>`로 예산 종료 후에도 작업 에이전트 없이 Gate와 리뷰를 다시 실행할 수 있다. 중단된 측정은 처음부터 다시 한다. 코드나 제출을 고쳐야 하면 `lean resume`을 쓴다. SSH 단절 후에는 실행기가 확인하는 마지막 세션·리뷰·Gate 외에 남은 장치 작업도 확인한다.
 - **에이전트에게 전할 메모는 작업 폴더의 `OPERATOR.md`에 덧붙인다**(`NOTES.md` 끝이 아니다). wrapper가 새로 더한 부분을 다음 세션의 prompt에 붙인다. 도는 세션에는 끼어들지 않으므로 바로 전하려면 `lean resume`로 세션을 바꾼다.
 - 상태는 `lean status <run 폴더>`와 `NOTES.md`(myA0 작업 폴더)로 본다. 사용자가 물을 때 보고, 스스로 반복해서 묻지 않는다. 시각은 `date`로 확인해 적는다(에이전트 노트의 시각은 추정이다).
-- 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다.
+- 기술적인 다음 단계는 스스로 정해 진행하고 보고한다. 단 push, 데이터 삭제, 공용 branch 변경은 사용자 확인을 받는다. 끝난 run의 커널을 `kernels/`에 넣어 올리는 일은 확인 없이 한다("run이 끝나면" 4번).
 - 자동 전원 복구가 켜진 run에서 장치 hang은 wrapper가 복구한다(플러그 off → on → 재부팅 → 같은 run 재개). 보드용 `plugoff`·`plugon`과 PC 본체용 `pc_plugoff`·`pc_plugon`은 서로 다른 플러그를 제어한다. SSH와 일반 재부팅이 모두 불가능할 때만 PC 전원 차단을 최후 수단으로 검토한다. PC 절차는 한 번(12-25) 수행했고 자동 복구에 포함하지 않는다. 전원 조작 전 [복구 절차](references/power.md)를 읽는다.
 
 ## run 밖의 장치 작업
@@ -135,7 +135,10 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 1. `lean status`, gate log(`gate/<n>.log`), `REPORT.md`(myA0 작업 폴더)로 결과를 확인해 보고한다. `STOPPED`는 사유를 그대로 전한다.
 2. **벤치마크는 운영자가 따로 잰다**. MMLU, VLM은 MMMU, 긴 답은 MMLU-Pro. Start·기본·빠른 설정을 재고 Start와 답이 바뀐 문항 수를 본다. 벤치마크는 후보 선정에 쓰지 않는다.
 3. run이 고친 공용 코드(`SHARED_CHANGES.md`, aviron-transformers의 `modules/` 등)는 `develop`과 대조해 사용자에게 보고한다. `develop`에는 사용자를 거쳐 올린다.
-4. **run이 만든 새 op과 커널 변경은 `kernels/`에 넣을지 사용자에게 보고한다.** 넣을 때는 `kernels/README.md` "Adding one"대로 한다: op은 파일 그대로와 `register.patch`, 기존 커널 변경은 commit별 patch, 각 폴더에 README(무엇을, 어느 모델에서, 측정값). base 사본에 모두 적용해 build하고 단위 시험을 장치에서 돌린 뒤(`pytest --noconftest -p pytest_a0_device`) `develop`에 올리고, myA0에서 해당 브랜치의 worktree를 확인해 갱신한다. 한 모델의 운영 선택(draft check, LM head 축소 등)은 넣지 않는다.
+4. **run이 만든 새 op과 커널 변경은 `kernels/`에 넣어 `develop`에 올린 뒤 보고한다.** 넣을지는 묻지 않는다. `kernels/README.md` "Adding one"대로 한다: op은 파일 그대로와 `register.patch`, 기존 커널 변경은 commit별 patch, 각 폴더에 README(무엇을, 어느 모델에서, 측정값). base 사본에 모두 적용해 build하고 단위 시험을 장치에서 돌린다(`pytest --noconftest -p pytest_a0_device`). 그 뒤 `develop`에 올리고, myA0에서 해당 브랜치의 worktree를 확인해 갱신한다.
+   - 이미 있는 op이나 patch를 바꿨으면 `develop`에서 그것을 부르는 모델을 확인한다. 같은 base에 변경 전 `a0-models.txt` 통합본과 변경 후 통합본을 빌드하고, 모델마다 예제의 확인 명령과 시간 측정을 두 빌드에서 돌려 출력(digest, HF 대비 오차)과 시간을 비교한다. 1% 안쪽의 시간 차이는 두 빌드에서 여러 번 다시 잰 범위가 겹치는지로 판단한다. 출력이 달라진 모델은 그 모델의 gate 기준과 함께 보고한다.
+   - 포팅이 `develop`에 없는 모델만 쓰는 항목은 `a0-models.txt`에 넣지 않는다. 한 모델의 운영 선택(draft check, LM head 축소 등)과 사용자가 두 저장소에서 빼기로 한 모델의 것은 넣지 않는다.
+   - op 파일이 바뀌면 이전 통합본에는 `apply.py`가 덧적용을 거부한다. 통합 e2는 base에서 다시 만든다고 보고에 적는다.
 5. run에서 본 문제는 해당 run의 `05_improvements.md`에 기록한다. 번호는 `results/README.md`를 확인한다. 모델 README에는 현재 설정과 커밋, 측정 범위와 최종 수치, 재현 경로와 남은 일을 갱신한다. 흐름별 기록, 개선 후보, 공유용 요약, 부속 자료는 sungmin `aviron-skills/AGENTS.md`의 “결과 폴더” 규칙을 따른다.
 6. **행렬곱 탐색 결과가 있으면 사용자에게 공용 표 반영 검토를 안내한다.** `DONE` 또는 `STOPPED` 후 작업 폴더를 보관하거나 삭제하기 전에 `matmul_sweep/`을 확인한다. 완료된 탐색이 있으면 종료 보고에 로그 경로를 적고, 실제 측정에 쓴 e2 커밋과 측정 조건을 공용 표의 기준과 대조한 뒤 새 항목과 최속 설정·실패 목록의 변화를 검토하도록 안내한다. 사용자가 요청하기 전에는 `matmul_table.json`을 수정하거나 커밋하지 않는다.
 7. **작업 폴더를 보관한다.** 보관 도구는 일반 clone과 연결된 Git 작업 트리의 HEAD까지 보관한다. 미커밋 변경이나 추적되지 않은 파일이 있으면 중단한다. 이때 변경은 별도 패치(`git diff --binary HEAD`)로, 필요한 미추적 파일은 따로 복사해 복원 여부를 확인한다. 보관을 위해 원본 변경을 버리지 않는다. `scripts/archive_ws.sh`를 myA0에 복사해 `bash archive_ws.sh <작업 폴더> [이름]`으로 돌린다(커널 run의 작업 폴더 `…_kernel/kb_<op>_<시각>/`도 따로: 새 op 자체는 그쪽 diff에 있다). 보관본은 최종 코드, 기준 commit 대비 diff(적용하면 HEAD의 tree가 나오는지 검증함), 노트·보고서·결과·log이고, 아무것도 지우지 않는다. 보관본을 host `~/lean_runs/_archive/`로도 복사한다.
