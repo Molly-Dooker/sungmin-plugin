@@ -68,8 +68,14 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 | Action | `--target action,perf` 명시. `--action-policy`를 주면 이 목표가 기본값이다 |
 | 텍스트도 생성하는 Action | `--target skeleton,action,perf` |
 | 이미지 한 장당 클래스 logits 벡터 하나 | `--classify-policy <packet>/classify_policy.json --max-batch <패킷 배치>`로 `classify,perf` 선택. 정확도만 요청하면 `--target classify` |
+| 이미지 한 장의 검출 상자 | `--detect-policy <packet>/detect_policy.json --max-batch <패킷 배치>`로 `detect,perf` 선택 |
+| 이미지 한 장의 label map과 값 map(분할) | `--segment-policy <packet>/segment_policy.json --max-batch <패킷 배치>`로 `segment,perf` 선택 |
 
-이미지 분류는 [분류 실행과 최적화](references/classification.md)를 읽는다. 모델 출력으로 평가 경로를 정하고, 실행 그래프의 각 구간에 필요한 최적화 방법을 고른다. VLM·VLA 안에 합성곱이 있어도 기존 토큰·행동 평가를 유지한다. 검출·분할·시간축 출력에는 전용 평가기가 필요하다.
+이미지 분류는 [분류 실행과 최적화](references/classification.md)를 읽는다. 모델 출력으로 평가 경로를 정하고, 실행 그래프의 각 구간에 필요한 최적화 방법을 고른다. VLM·VLA 안에 합성곱이 있어도 기존 토큰·행동 평가를 유지한다. 검출과 분할은 같은 이미지의 원본 FP32 출력과 비교한다(bring-up 0.49.0부터). 하한은 패킷이 원본을 낮은 정밀도로 돌려 잰 값이고 label 기준 점수(mAP, mIoU)는 Gate 밖의 벤치마크다. 기준은 aviron-skills의 `skills/model/references/validation/dense.md`를 따른다. 시간축 출력에는 전용 평가기가 필요하다.
+
+- HF hub에 없는 checkpoint는 `--hf-model` 대신 `--packet-model <이름>`으로 시작한다. 이름은 run의 표시용이다. 패킷 정책(`--action-policy`, `--detect-policy`, `--segment-policy`)이 기준 파일을 고정하고, 검출·분할은 가중치 파일의 해시와 출처, license도 고정한다. 목표는 `action`, `detect`, `segment`, `perf`와 최적화의 `optimize`만 된다.
+- 첫 세션이 읽어야 하는 것은 시작 명령에 넣는다(bring-up 0.49.1부터). `--refs <장치 PC의 폴더>`는 그 내용을 작업 폴더의 `refs/operator/`로 복사하고 `--note <이 PC의 파일>`은 `OPERATOR.md`가 된다. 넣으려고 시작 직후 run을 멈추지 않는다.
+- license나 데이터 조건 때문에 공용 branch에 둘 수 없는 포팅과 기준 파일은 작업 폴더와 보관본에만 둔다. 패킷 `README.md`가 그 조건을 적는다.
 
 - 장문·서빙 검증을 요청받으면 `long`·`serving`을 목표에 추가한다. 실행 전에 같은 명령에 `--dry-run`을 붙여 목표, `precision_search`, 커널 잔여량, 남은 시간(`remaining_hours`)과 만료 여부(`expired`)를 확인한다. 예산이 만료됐다면 새 예산을 `--budget-hours`로 지정해야 재개할 수 있다.
 - 새 토큰 모델과 이미지 분류는 브링업에서 기본 `fixed`로 정밀도를 유지한다. 브링업부터 탐색할 때는 `--precision-policy search`를 명시한다. Fast를 채택했다면 후보별 정확도와 Default 대비 B1 시간 단축 근거를 확인한다.
@@ -89,7 +95,7 @@ Codex는 위 예시의 `--runner claude --model opus --effort high`를 `--runner
 
 시작 직후:
 
-- 패킷이 있으면 실행기가 출력한 장비 작업 폴더에 `refs/operator/`를 만들고 패킷의 `MODEL.md`를 그 안에 복사한다. 모델별 입력과 기준 파일은 패킷 `README.md`를 따른다. 이미지 분류는 [분류 기준 파일 배치와 검증](references/classification.md)을 따른다.
+- 패킷의 `MODEL.md`와 기준 파일은 `--refs`로 넣는다. `--refs` 없이 시작했으면 실행기가 출력한 장비 작업 폴더에 `refs/operator/`를 만들고 복사한다. 모델별 입력과 기준 파일은 패킷 `README.md`를 따른다. 이미지 분류는 [분류 기준 파일 배치와 검증](references/classification.md)을 따른다.
 - **토큰 모델**의 판정 세트는 perf 전에 장비 작업 폴더의 `judge_refs/`에 둔다. 일반 토큰 모델은 GPU PC에서 `scripts/hf_judge_ref.py`로 생성한다. `refs/operator/`로 전달했으면 에이전트가 복사했는지 확인한다. 장문 프롬프트는 `scripts/hf_long_ref.py`로 만들고 층별 기준값은 오차를 진단할 때만 준비한다.
 - **미디어 모델**은 패킷 절차로 검증한 `judge_refs/` 전체를 한 번에 배치한다. 텍스트·이미지 파일도 해당 묶음을 유지한다. 장비 작업 폴더에서 `python3 plugin/scripts/media_policy.py verify`로 확인한다.
 - **action 정책을 전달한 run**은 기준 파일 배치 후 작업 폴더에서 `python3 plugin/scripts/action_policy.py`로 파일 수와 해시를 확인한다. 출력과 host `run.json`의 `action_policy`를 대조한다. 불일치하면 원본과 배치 경로를 먼저 확인하고, 실행 중인 정책이나 기준값을 임의로 바꾸지 않는다.
