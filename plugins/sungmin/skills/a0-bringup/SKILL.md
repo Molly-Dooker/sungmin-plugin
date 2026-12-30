@@ -42,7 +42,8 @@ sungmin 저장소의 `aviron-skills/AGENTS.md`, `TODO.md`, `results/README.md`�
 - **run 에이전트는 myA0에서 돈다**(model run과 그 run이 띄우는 kernel run 모두. aviron-model-bringup 0.10.0, aviron-kernel-bringup 0.8.0에서 `--agent-on`과 host 배치를 없앴다). wrapper(`lean`, `kb`)는 host에서 돌며 ssh로 에이전트를 띄우고 지켜본다.
 - myA0에서 선택한 러너의 로그인을 확인한다. Codex는 `ssh myA0 "~/.local/bin/codex login status"`, Claude Code는 `ssh myA0 "~/.local/bin/claude auth status"`를 쓴다. 로그인하지 않았다면 사용자에게 알린다.
 - **host의 Claude 설정은 하나다.** `claude`는 `~/.claude`를 쓴다(12-05에 `~/.claude-a`와 alias `claude_user`를 없앰).
-- **sandbox:** 에이전트는 도는 PC의 bubblewrap 안에서 돈다. myA0에서는 홈에서 자기 작업 폴더, plugin 사본과 실행 환경 `/home/bos/repo`(둘 다 읽기 전용), HF cache, `~/.ssh`(읽기 전용)만 본다. 다른 run의 작업 폴더, 보관본, `kb_work`는 없다. 에이전트가 띄운 job도 같은 격리 안에서 돈다(12-04 myA0에서 확인: 격리 안에서 A0 open, HF tokenizer, `bos1@5090_2` 접속).
+- **sandbox:** Claude Code와 Codex 러너의 에이전트는 도는 PC의 bubblewrap 안에서 돈다. myA0에서는 홈에서 자기 작업 폴더, plugin 사본과 실행 환경 `/home/bos/repo`(둘 다 읽기 전용), HF cache, `~/.ssh`(읽기 전용)만 본다. 다른 run의 작업 폴더, 보관본, `kb_work`는 없다. 에이전트가 띄운 job도 같은 격리 안에서 돈다(12-04 myA0에서 확인: 격리 안에서 A0 open, HF tokenizer, `bos1@5090_2` 접속).
+- **Codex 러너의 차이:** 격리는 aviron-model-bringup 0.51.3, aviron-kernel-bringup 0.20.2부터다(12-30 myA0에서 확인: 다른 작업 폴더와 보관본이 없음, 격리 안에서 띄운 job의 A0 open, 재개, clean-room guard의 거부). 그 전의 Codex run은 격리 없이 사용자 권한 그대로 돌았다. Codex 홈(`~/.codex`)은 로그인 갱신 때문에 전체가 쓰기 가능하게 보인다. 그 PC의 다른 Codex 대화 기록이 거기 있고, clean-room에서는 guard가 `.codex` 경로를 글자로 막는 것뿐이다. 그 기록까지 없어야 하는 run은 `--agent-env CODEX_HOME=<따로 로그인한 홈>`으로 시작한다. Codex의 리뷰는 격리 밖에서 Codex 자체의 읽기 전용 sandbox로 돈다(그 sandbox가 bubblewrap 안에서는 시작되지 않는다). 리뷰어는 PC 전체를 읽을 수 있고 쓰지는 못한다.
 - **clean-room의 범위:** 다른 작업 폴더와 보관본은 sandbox가 막는다. 실행 환경 안의 제외 대상(`/home/bos/repo/aviron-transformers`, `tt-metal-e2/models`)과 web은 guard가 명령의 글자를 대조하는 것뿐이다. 네트워크와 ssh(myA0의 열쇠로 닿는 다른 PC), `/proc/<pid>/root`도 열려 있다. 결과를 "에이전트가 시도해도 못 봤다"는 근거로 쓰지 않는다.
 - **GPU PC:** 에이전트가 myA0에서 `ssh bos1@5090_2`(3, 4)로 직접 쓴다(`prompts/gpu.md`).
 
